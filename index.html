@@ -303,6 +303,26 @@ a{color:var(--acc-d)}
 }
 @media (max-width:560px){.rgrid{grid-template-columns:1fr}.cover{aspect-ratio:16/9}}
 
+/* ===== rà UI/UX ===== */
+.mo,.mob,.side-brand{display:none}
+a.btn{text-decoration:none;color:var(--ink)}
+a.btn.pri{color:#fff}
+.cmpt td,.cmpt th{white-space:nowrap}
+.cmpt td:first-child{white-space:normal;min-width:110px}
+.head h2.sp{min-width:0}
+.mat-h{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:820px){
+  .mo{display:inline}.mob{display:block}
+  .side-brand{display:block;padding:14px 16px 4px;font-size:19px;font-weight:800;color:var(--acc)}
+  .cmpt th,.cmpt td{padding:8px 6px;font-size:14px}
+  .head h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18px}
+  .head h2.mat-h{display:block;-webkit-line-clamp:unset}
+  .aibar textarea{min-height:110px}
+  .gal .th .tb button{width:34px;height:34px}
+  .gal .th{width:96px;height:96px}
+}
+textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;padding:12px 14px;resize:none}
+@media (max-width:820px){textarea.ai-in{min-height:110px}}
 </style>
 </head>
 <body>
@@ -505,7 +525,7 @@ function listPageHtml() {
 }
 function sideHtml() {
   const nv = (k, ic, l) => `<button class="navi ${UI.page === k ? 'on' : ''}" data-act="page" data-id="${k}"><span class="ni">${ic}</span>${l}</button>`;
-  return `<nav class="snav" style="padding-top:14px">${nv('recipes', '📖', 'Công thức')}${nv('materials', '🧂', 'Nguyên vật liệu')}</nav>
+  return `<div class="side-brand">Ví công thức</div><nav class="snav" style="padding-top:14px">${nv('recipes', '📖', 'Công thức')}${nv('materials', '🧂', 'Nguyên vật liệu')}</nav>
     <div style="flex:1"></div>
     <div class="side-foot"><button class="btn" style="width:100%;justify-content:center" data-act="settings">⚙ Cài đặt AI</button></div>`;
 }
@@ -551,6 +571,7 @@ function viewHtml(r, v) {
       ${missingHtml(st)}
       <div class="row sm" style="margin-top:10px"><span>Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b></span></div>${costKpis(st, v, UI.scale)}</div>
     ${(v.sources || []).length ? `<div class="card"><h3 style="margin-top:0">Nguồn công thức</h3>${sourcesHtml(v.sources)}<div class="xs mut">Công thức do AI tìm hoặc tổng hợp từ các trang trên. Hãy mở nguồn để đối chiếu và làm thử mẻ nhỏ trước.</div></div>` : ''}
+    ${(r.files || []).length ? `<div class="card"><h3 style="margin-top:0">Tệp gốc đã lưu trong Google Drive</h3><ul class="srcs">${r.files.map(f => `<li>${icoSvg('file')} ${f.link ? linkHtml(f.link, f.name) : esc(f.name)}</li>`).join('')}</ul></div>` : ''}
     ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
     ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
     ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú từ AI</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}`;
@@ -607,7 +628,7 @@ function cmpHtml(r) {
   const q = (i) => `${fmtQty(parseQty(i.qty))} ${esc(i.unit)}`;
   return `<div class="card"><div class="row"><div class="sp"><label class="xs mut">Bản cũ (A)</label><select data-f="cmpA">${opts(UI.cmpA)}</select></div><button class="btn sm" data-act="swap" style="margin-top:18px">⇄</button><div class="sp"><label class="xs mut">Bản mới (B)</label><select data-f="cmpB">${opts(UI.cmpB)}</select></div></div>
     <div class="row sm" style="margin-top:10px"><span class="pill chg">Đổi ${cnt('chg')}</span><span class="pill add">Thêm ${cnt('add')}</span><span class="pill del">Bỏ ${cnt('del')}</span><span class="mut">Giống nhau ${cnt('same')}</span><span class="sp"></span><button class="btn" data-act="aiCompare">✨ Nhờ AI giải thích sự khác nhau</button></div></div>
-  <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table><thead><tr><th>Nguyên liệu</th><th>v${A.no}</th><th>v${B.no}</th><th>Thay đổi</th></tr></thead><tbody>${d.ing.map(x => `<tr class="${x.st === 'same' ? '' : x.st}" ${x.st === 'same' ? 'style="color:var(--mut)"' : ''}><td><b>${esc(x.name)}</b></td><td>${x.a ? q(x.a) : '-'}</td><td>${x.b ? q(x.b) : '-'}</td><td>${x.st === 'add' ? 'Thêm mới' : x.st === 'del' ? 'Bỏ đi' : x.st === 'chg' ? (x.pct != null ? (x.pct > 0 ? '▲ +' : '▼ ') + fmtQty(x.pct) + '%' : 'Đổi đơn vị') : (x.noteChg ? 'Đổi ghi chú' : 'Giữ nguyên')}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="cmpt"><thead><tr><th>Nguyên liệu</th><th>v${A.no}</th><th>v${B.no}</th><th>Thay đổi</th></tr></thead><tbody>${d.ing.map(x => `<tr class="${x.st === 'same' ? '' : x.st}" ${x.st === 'same' ? 'style="color:var(--mut)"' : ''}><td><b>${esc(x.name)}</b></td><td>${x.a ? q(x.a) : '-'}</td><td>${x.b ? q(x.b) : '-'}</td><td>${x.st === 'add' ? 'Thêm mới' : x.st === 'del' ? 'Bỏ đi' : x.st === 'chg' ? (x.pct != null ? (x.pct > 0 ? '▲ +' : '▼ ') + fmtQty(x.pct) + '%' : 'Đổi đơn vị') : (x.noteChg ? 'Đổi ghi chú' : 'Không đổi')}</td></tr>`).join('')}</tbody></table></div>
     ${d.costA.hasCost && d.costB.hasCost ? `<p class="sm">Chi phí nguyên liệu: ${fmtMoney(d.costA.cost)} → <b>${fmtMoney(d.costB.cost)}</b> (${d.costB.cost >= d.costA.cost ? '+' : ''}${fmtMoney(d.costB.cost - d.costA.cost)})</p>` : ''}
     ${d.costA.tot && d.costB.tot ? `<p class="sm">Tổng khối lượng: ≈ ${fmtTot(d.costA.tot)} → ≈ <b>${fmtTot(d.costB.tot)}</b></p>` : ''}
     ${d.yieldChg ? `<p class="sm">Sản lượng: ${fmtQty(A.yield?.qty)} ${esc(A.yield?.unit || '')} → <b>${fmtQty(B.yield?.qty)} ${esc(B.yield?.unit || '')}</b></p>` : ''}</div>
@@ -721,7 +742,7 @@ function aiHtml(r) {
   return `<div class="row sm" style="margin-bottom:10px"><span class="mut">Mô hình: <b>${esc(ST.model)}</b></span><button class="btn sm" data-act="settings">đổi</button><span class="sp"></span><label class="sm"><input type="checkbox" data-f="allVers" ${UI.allVers ? 'checked' : ''}> Gửi kèm mọi phiên bản</label><button class="btn sm" data-act="clearChat">🗑 Xoá hội thoại</button></div>
   <div class="row" style="margin-bottom:12px">${QUICK.map(([l], n) => `<button class="chip" data-act="quick" data-id="${n}">${l}</button>`).join('')}</div>
   <div class="chat" id="chatLog">${chatHtml(r)}</div>
-  <div class="card chatbox"><textarea id="chatIn" placeholder="Gõ câu hỏi… (Enter để gửi, Shift+Enter xuống dòng)" style="min-height:60px"></textarea><div class="row" style="margin-top:8px"><span class="xs mut sp">AI có thể sai - hãy làm thử mẻ nhỏ trước khi áp dụng.</span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
+  <div class="card chatbox"><textarea id="chatIn" class="ai-in" placeholder="Gõ câu hỏi… (Enter để gửi, Shift+Enter xuống dòng)"></textarea><div class="row" style="margin-top:8px"><span class="xs mut sp">AI có thể sai - hãy làm thử mẻ nhỏ trước khi áp dụng.</span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
 }
 async function sendAI(text, extra) {
   const r = cur(); if (!r) return;
@@ -889,11 +910,11 @@ function matConv(m) { const o = []; if (m.perG) o.push(`1 ${esc(m.unit)} ≈ ${f
 function matRowsHtml() {
   const q = norm(UI.mq), list = S.materials.filter(m => !q || norm(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   if (!list.length) return `<tr><td colspan="6" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào. Bấm “Thêm / đổi giá” để nhờ AI, hoặc tạo công thức: nguyên liệu mới sẽ tự được thêm vào đây.'}</td></tr>`;
-  return list.map(m => { const n = matUsage(m); return `<tr data-act="matEdit" data-id="${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}${m.note ? `<div class="xs mut">${esc(m.note)}</div>` : ''}${m.src ? `<div class="xs">${icoSvg('link')} ${linkHtml(m.src, m.srcTitle)}</div>` : ''}</td><td class="num">${m.price != null ? `<b>${fmtMoney(m.price)}</b> <span class="mut">/ ${esc(m.unit)}</span>` : '<span class="mut">Chưa có giá</span>'}</td><td class="num">${m.ppb != null ? `<b>${fmtPpb(m)}</b>` : ''}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n ? n + ' công thức' : '-'}</td><td class="xs mut hm">${fmtDay(m.updatedAt)}</td></tr>`; }).join('');
+  return list.map(m => { const n = matUsage(m); return `<tr data-act="matEdit" data-id="${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}${matConv(m) ? `<div class="xs mut mob">${matConv(m)}</div>` : ''}${m.note ? `<div class="xs mut">${esc(m.note)}</div>` : ''}${m.src ? `<div class="xs">${icoSvg('link')} ${linkHtml(m.src, m.srcTitle)}</div>` : ''}</td><td class="num">${m.price != null ? `<b>${fmtMoney(m.price)}</b> <span class="mut">/ ${esc(m.unit)}</span>` : '<span class="mut">Chưa có giá</span>'}</td><td class="num">${m.ppb != null ? `<b>${fmtPpb(m)}</b>` : ''}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n ? n + ' công thức' : '-'}</td><td class="xs mut hm">${fmtDay(m.updatedAt)}</td></tr>`; }).join('');
 }
 function matPageHtml() {
   const un = unpricedList();
-  return `<div class="head"><div class="row"><h2 class="sp">🧂 Nguyên vật liệu</h2><button class="btn pri" data-act="barOpen" data-id="mat">✨ Thêm / đổi giá</button></div>
+  return `<div class="head"><div class="row"><h2 class="sp mat-h">🧂 Nguyên vật liệu</h2><button class="btn pri" data-act="barOpen" data-id="mat">✨ <span class="hm">Thêm / đổi giá</span><span class="mo">Thêm giá</span></button></div>
     <div class="xs mut" style="padding:6px 0 14px">Nhập giá ở đây một lần, mọi công thức tự tính giá thành. Giá luôn được quy về đơn vị chuẩn (đ/g, đ/ml hoặc đ/cái) nên công thức ghi g, ml, muỗng hay quả đều tính cùng một cách. Giá có nhãn “ước tính” là giá AI tìm trên mạng, hãy sửa lại cho đúng với nơi bạn mua.</div></div>
   <div class="body">${un.length ? `<div class="card" style="background:var(--warn2);border-color:#ecd9a7"><b>Có ${un.length} nguyên liệu trong công thức chưa có giá:</b><div class="row" style="margin-top:8px">${un.map(x => `<button class="chip" data-act="addMat" data-name="${esc(x.name)}" data-unit="${esc(x.unit)}">＋ ${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     <input type="text" placeholder="Tìm nguyên vật liệu…" value="${esc(UI.mq)}" data-f="matsearch" style="margin-bottom:12px">
@@ -974,46 +995,69 @@ function fileToImage(file) {
 const attChips = (list, act) => list.map((a, n) => `<span class="tag" style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 8px">${a.kind === 'image' ? `<img src="${a.url}" style="height:40px;border-radius:6px">` : '📄 ' + esc(a.name)}<button class="btn sm" data-act="${act}" data-id="${n}" style="padding:0 7px" aria-label="Bỏ tệp">✕</button></span>`).join('');
 function drawAtt() { const e = $('#nAtt'); if (e) e.innerHTML = attChips(UI.att, 'rmAtt'); }
 function drawBarAtt() { const e = $('#barAtt'); if (e) e.innerHTML = attChips(UI.barAtt, 'rmBarAtt'); }
+const ATT_ACCEPT = 'image/*,application/pdf,.pdf,.txt,.md,.csv,.docx,text/plain';
+const attBtn = (f, sm = true) => `<label class="btn${sm ? ' sm' : ''}"><input type="file" data-f="${f}" accept="${ATT_ACCEPT}" multiple hidden>${icoSvg('clip')} Đính kèm</label>`;
 function userParts(text, atts) {
-  const parts = [{ type: 'text', text }];
-  atts.forEach(a => parts.push(a.kind === 'image' ? { type: 'image_url', image_url: { url: a.url } } : { type: 'file', file: { filename: a.name, file_data: a.url } }));
+  const docs = atts.filter(a => a.kind === 'text').map(a => `\n\n--- Nội dung tệp ${a.name} ---\n${a.text}`).join('');
+  const parts = [{ type: 'text', text: text + docs }];
+  atts.filter(a => a.kind !== 'text').forEach(a => parts.push(a.kind === 'image' ? { type: 'image_url', image_url: { url: a.url } } : { type: 'file', file: { filename: a.name, file_data: a.url } }));
   return { parts, extra: atts.some(a => a.kind === 'pdf') ? { plugins: [{ id: 'file-parser', pdf: { engine: 'pdf-text' } }] } : null };
+}
+async function docxText(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Không đọc được file Word này');
+  let n = dv.getUint16(e + 10, true), off = dv.getUint32(e + 16, true);
+  for (; n > 0; n--) {
+    const method = dv.getUint16(off + 10, true), csz = dv.getUint32(off + 20, true), nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true), lo = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(buf.slice(off + 46, off + 46 + nl)); off += 46 + nl + xl + cl;
+    if (name !== 'word/document.xml') continue;
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true); let data = buf.slice(ds, ds + csz);
+    if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    return new TextDecoder().decode(data).replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  throw new Error('Không đọc được file Word này');
 }
 async function addFiles(files, list = UI.att, draw = drawAtt) {
   for (const f of files) {
     if (list.length >= 6) { toast('Tối đa 6 tệp mỗi lần'); break; }
     try {
-      if (f.type.startsWith('image/')) list.push({ kind: 'image', name: f.name || 'anh.jpg', url: await fileToImage(f) });
-      else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { if (f.size > 15 * 1024 * 1024) { toast('File PDF lớn quá (tối đa 15 MB)'); continue; } list.push({ kind: 'pdf', name: f.name, url: await fileToDataUrl(f) }); }
-      else toast('Chỉ nhận ảnh hoặc PDF');
+      if (f.type.startsWith('image/')) list.push({ kind: 'image', name: f.name || 'anh.jpg', url: await fileToImage(f), blob: f });
+      else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { if (f.size > 15 * 1024 * 1024) { toast('File PDF lớn quá (tối đa 15 MB)'); continue; } list.push({ kind: 'pdf', name: f.name, url: await fileToDataUrl(f), blob: f }); }
+      else if (/\.docx$/i.test(f.name)) list.push({ kind: 'text', name: f.name, text: (await docxText(f)).slice(0, 30000), blob: f });
+      else if (f.type.startsWith('text/') || /\.(txt|md|csv|json)$/i.test(f.name)) list.push({ kind: 'text', name: f.name, text: (await f.text()).slice(0, 30000), blob: f });
+      else toast('Chỉ nhận ảnh, PDF, Word (docx) hoặc văn bản (txt, md, csv)');
     } catch (e) { toast(e.message || 'Không đọc được tệp'); }
   }
   draw();
 }
+const attTarget = el => el.id === 'nTxt' ? [UI.att, drawAtt] : el.dataset?.f === 'bartxt' ? [UI.barAtt, drawBarAtt] : el.id === 'agIn' ? [UI.ag.att, drawAgAtt] : null;
+document.addEventListener('paste', e => { const a = attTarget(e.target); const fs = [...(e.clipboardData?.files || [])]; if (a && fs.length) { e.preventDefault(); addFiles(fs, ...a); } });
+document.addEventListener('dragover', e => { if (attTarget(e.target)) e.preventDefault(); });
+document.addEventListener('drop', e => { const a = attTarget(e.target); if (a) { e.preventDefault(); addFiles([...e.dataTransfer.files], ...a); } });
+const growTa = el => { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, innerHeight * 0.55) + 'px'; };
 function openNewRecipe() {
   UI.att = [];
   modal(`<h2>＋ Công thức mới</h2>
-    <textarea id="nTxt" style="min-height:150px" placeholder="Chỉ cần tên sản phẩm và mô tả bạn muốn làm, ví dụ: bánh flan caramel mềm mịn, ít ngọt, làm 12 ly. AI sẽ tìm công thức trên mạng và ghi rõ nguồn. Hoặc gõ / dán công thức có sẵn: bánh bông lan cuộn: 5 trứng, 80g đường, 70g bột mì… nướng 170 độ 18 phút."></textarea>
+    <textarea id="nTxt" class="ai-in" placeholder="Chỉ cần tên sản phẩm và mô tả bạn muốn làm, ví dụ: bánh flan caramel mềm mịn, ít ngọt, làm 12 ly. AI sẽ tìm công thức trên mạng và ghi rõ nguồn. Hoặc gõ / dán công thức có sẵn: bánh bông lan cuộn: 5 trứng, 80g đường, 70g bột mì… nướng 170 độ 18 phút."></textarea>
     <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="nWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm công thức trên mạng và ghi nguồn</b><br><span class="xs mut">Bật khi bạn chỉ ghi tên món và mô tả. Tắt nếu bạn đã gõ đủ công thức hoặc chụp ảnh. Tốn thêm khoảng 0,02 $ mỗi lần.</span></span></label>
-    <div class="row" style="margin:10px 0"><label class="btn"><input type="file" id="nImg" accept="image/*" multiple hidden>📷 Chụp / chọn ảnh</label><label class="btn"><input type="file" id="nPdf" accept="application/pdf,.pdf" hidden>📄 Chọn file PDF</label><span class="xs mut">Dán ảnh vào ô trên (Ctrl+V) cũng được</span></div>
+    <div class="row" style="margin:10px 0">${attBtn('nfile', false)}<span class="xs mut">Ảnh, PDF, Word (docx), txt. Kéo thả hoặc dán (Ctrl+V) vào ô trên cũng được.</span></div>
     <div class="row" id="nAtt"></div>
     <div class="row" style="margin-top:12px"><span class="sm" id="nMsg"></span><span class="sp"></span><button class="btn pri" id="nGo">✨ Tạo công thức</button></div>`);
-  $('#nImg').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-  $('#nPdf').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
   let webTouched = false; $('#nWeb').onchange = () => { webTouched = true; };
   $('#nTxt').addEventListener('input', () => { if (webTouched) return; const t = $('#nTxt').value; $('#nWeb').checked = ST.web !== false && !(t.length > 80 && (t.match(/\d/g) || []).length >= 4); });
-  $('#nTxt').addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
   $('#nGo').onclick = async () => {
     const t = $('#nTxt').value.trim(); if (!t && !UI.att.length) return toast('Hãy gõ công thức hoặc đính kèm ảnh / PDF');
     if (!ST.apiKey) { closeModal(); toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
     const btn = $('#nGo'), msg = $('#nMsg'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'AI đang đọc… (ảnh / PDF có thể mất 10 đến 30 giây)';
     try {
+      const arch = UI.att.length ? archiveAtts(UI.att.slice()) : null;
       const { parts, extra } = userParts(t || 'Hãy đọc công thức trong ảnh / file đính kèm.', UI.att);
       const web = $('#nWeb').checked, sys = EXTRACT_PROMPT + (web ? EXTRACT_WEB : '');
       if (web) msg.textContent = 'AI đang tìm công thức trên mạng… (có thể mất 20 đến 60 giây)';
       const { text, cites } = await askOnce([{ role: 'system', content: sys }, { role: 'user', content: parts }], web ? forceWeb(extra) : extra);
       const list = extractRecipes(text); if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error('AI không tìm thấy công thức nào. Thử gõ rõ hơn, chụp ảnh nét hơn, hoặc đổi mô hình ở “⚙ Cài đặt AI”.');
-      const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
+      const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
       toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức - hãy kiểm tra lại số liệu` : 'Đã tạo công thức - hãy kiểm tra lại số liệu');
     } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt AI”.' : friendly(e); }
   };
@@ -1057,7 +1101,7 @@ const ACT = {
   dropDraft: () => { const r = cur(); r.draft = null; UI.editing = false; save(); renderMain(); },
   sample: addSample,
   agOpen: () => agentOpen(true), agClose: () => agentOpen(false),
-  agSend: () => { if (UI.ag.busy) return UI.ag.abort?.abort(); const t = $('#agIn'); const v = t.value.trim(); if (!v && !UI.ag.att.length) return; t.value = ''; agentSend(v); },
+  agSend: () => { if (UI.ag.busy) return UI.ag.abort?.abort(); const t = $('#agIn'); const v = t.value.trim(); if (!v && !UI.ag.att.length) return; t.value = ''; t.style.height = ''; agentSend(v); },
   agConfirm: d => agentConfirm(+d.m, d.a), agSkip: d => agentSkip(+d.m, d.a),
   agChip: d => agentSend(AG_CHIPS[+d.id]),
   agClear: async () => { if (await confirmBox('Xoá hội thoại?', 'Toàn bộ hội thoại với trợ lý AI sẽ bị xoá. Dữ liệu công thức không bị ảnh hưởng.', 'Xoá', true)) { S.agent.chat = []; agSave(); agDraw(); } },
@@ -1095,7 +1139,7 @@ const ACT = {
   aiCompare: () => { const r = cur(), A = verById(r, UI.cmpA), B = verById(r, UI.cmpB); sendAI(`So sánh phiên bản v${A.no} và v${B.no} của công thức này: những thay đổi nào quan trọng nhất, ảnh hưởng gì đến kết cấu/hương vị/chi phí, và bản nào đáng dùng hơn? Giải thích đơn giản.`, `=== HAI PHIÊN BẢN CẦN SO SÁNH ===\n${versionText(r, A)}\n\n${versionText(r, B)}`); },
   analyze: () => sendAI(QUICK[0][1]),
   quick: d => sendAI(QUICK[+d.id][1]),
-  send: () => { if (UI.busy) return UI.abort?.abort(); const t = $('#chatIn'); const v = t.value.trim(); if (!v) return; t.value = ''; sendAI(v); },
+  send: () => { if (UI.busy) return UI.abort?.abort(); const t = $('#chatIn'); const v = t.value.trim(); if (!v) return; t.value = ''; t.style.height = ''; sendAI(v); },
   clearChat: async () => { if (await confirmBox('Xoá hội thoại?', 'Toàn bộ câu hỏi/đáp với AI của công thức này sẽ bị xoá (các ghi chú đã ghim vẫn giữ).', 'Xoá', true)) { cur().chat = []; save(); renderMain(); } },
   pin: d => { const r = cur(), m = r.chat[+d.id], v = viewedV(r); if (!v) return toast('Chưa có phiên bản để ghim'); (v.pins = v.pins || []).push({ text: m.content, ts: Date.now(), model: m.model }); save(); toast(`Đã ghim vào v${v.no} (xem ở tab Công thức)`); },
   unpin: d => { viewedV(cur()).pins.splice(+d.id, 1); save(); renderMain(); },
@@ -1106,7 +1150,7 @@ const ACT = {
 };
 document.addEventListener('click', e => { if (e.target.closest('a[href]')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f) f(b.dataset, b, e); });
 document.addEventListener('input', e => {
-  const t = e.target, r = cur();
+  const t = e.target, r = cur(); if (t.classList && t.classList.contains('ai-in')) growTa(t);
   if (t.dataset.f === 'bartxt') { UI.barTxt = t.value; return; }
   if (t.dataset.f === 'matsearch') { UI.mq = t.value; $('#matBody').innerHTML = matRowsHtml(); return; }
   if (t.dataset.f === 'search') { UI.q = t.value; const l = $('#rlist'); if (l) l.innerHTML = recipeCards(); return; }
@@ -1123,6 +1167,7 @@ document.addEventListener('change', e => {
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
   if (t.dataset.f === 'allVers') UI.allVers = t.checked;
   if (t.dataset.f === 'recimg' && r) { addRecipeImages(r, [...t.files]); t.value = ''; }
+  if (t.dataset.f === 'nfile') { addFiles([...t.files], UI.att, drawAtt); t.value = ''; }
   if (t.dataset.f === 'agimg') { addFiles([...t.files], UI.ag.att, drawAgAtt); t.value = ''; }
   if (t.dataset.f === 'barimg') { addFiles([...t.files], UI.barAtt, drawBarAtt); t.value = ''; }
 });
@@ -1159,10 +1204,10 @@ function openBar(mode) {
 }
 function refreshBar() { const w = $('#barWrap'); if (w) w.innerHTML = barHtml(UI.barMode); }
 function barHtml(mode) {
-  const ph = mode === 'edit' ? 'Muốn sửa gì? Gõ hoặc chụp ảnh. Ví dụ: giảm đường còn 60g, thêm 1g bột nở, nướng 160 độ 25 phút' : 'Thêm nguyên vật liệu hoặc đổi giá: gõ, hoặc chụp hoá đơn / bảng giá. Ví dụ: bơ lạt 180k một kg, trứng giờ 3.800 một quả';
+  const ph = mode === 'edit' ? 'Ví dụ: giảm đường còn 60g, nướng 160 độ 25 phút' : 'Ví dụ: bơ lạt 180k một kg, trứng 3.800 một quả';
   const busy = UI.bar && UI.bar.busy;
-  return `<div class="card aibar"><textarea data-f="bartxt" rows="2" placeholder="${esc(ph)}">${esc(UI.barTxt)}</textarea>
-    <div class="row" style="margin-top:8px"><label class="btn sm"><input type="file" data-f="barimg" accept="image/*,application/pdf,.pdf" multiple hidden>📷 Ảnh / PDF</label><span id="barAtt" class="row">${attChips(UI.barAtt, 'rmBarAtt')}</span><span class="sp"></span>
+  return `<div class="card aibar"><textarea data-f="bartxt" class="ai-in" placeholder="${esc(ph)}">${esc(UI.barTxt)}</textarea>
+    <div class="row" style="margin-top:8px">${attBtn('barimg')}<span id="barAtt" class="row">${attChips(UI.barAtt, 'rmBarAtt')}</span><span class="sp"></span>
     <button class="btn pri" data-act="${mode === 'edit' ? 'barSend' : 'matBarSend'}" ${busy ? 'disabled' : ''}>${busy ? 'AI đang đọc…' : '✨ Gửi'}</button></div></div>${barOutHtml()}`;
 }
 function barOutHtml() {
@@ -1202,7 +1247,7 @@ async function barRun(mode) {
   const t = UI.barTxt.trim(); if (!t && !UI.barAtt.length) return toast('Hãy gõ yêu cầu hoặc đính kèm ảnh');
   if (!ST.apiKey) { toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
   const r = cur(), base = r && viewedV(r); if (mode === 'edit' && !base) return toast('Công thức chưa có nội dung');
-  const atts = [...UI.barAtt]; UI.bar = { busy: true }; refreshBar();
+  const atts = [...UI.barAtt]; UI.bar = { busy: true }; refreshBar(); if (atts.length) archiveAtts(atts);
   try {
     let sys, text;
     if (mode === 'edit') { sys = EDIT_PROMPT; text = `Công thức hiện tại:\n${recipeJSON(r, base)}\n\nYêu cầu của người dùng: ${t || '(xem ảnh đính kèm)'}`; }
@@ -1265,7 +1310,7 @@ async function addRecipeImages(r, files) {
     if (!f.type.startsWith('image/')) { toast('Chỉ nhận tệp ảnh'); continue; }
     try {
       const data = await resizeUrl(await fileToDataUrl(f), 1024, 0.78), thumb = await resizeUrl(data, 240, 0.6);
-      (r.images = r.images || []).push({ id: uid(), data, thumb, src: 'upload', ts: Date.now() }); n++;
+      const im = { id: uid(), data, thumb, src: 'upload', ts: Date.now() }; (r.images = r.images || []).push(im); n++; uploadImg(r, im);
     } catch (e) { toast(e.message || 'Không đọc được ảnh'); }
   }
   if (n) { r.updatedAt = Date.now(); save(); if (cur() === r) renderMain(); else if (UI.page === 'recipes' && !UI.sel) renderMain(); toast(`Đã thêm ${n} ảnh`); }
@@ -1310,6 +1355,7 @@ function zoomImg(r, id) {
   modal(`<h2>${esc(r.name)}</h2><img src="${esc(imgSrc(i))}" alt="" referrerpolicy="no-referrer" style="max-width:100%;border-radius:12px;display:block;margin:0 auto">
     ${i.src === 'ai' ? `<p class="xs mut">Ảnh do AI tìm trên mạng${i.page ? ': ' + linkHtml(i.page) : ''}${!i.page && i.url ? ': ' + linkHtml(i.url) : ''}</p>` : ''}
     <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal" data-bg="1">Đóng</button></div>`);
+  if (!i.data && i.driveId && i.src === 'upload') fetchDriveImg(i).then(d => { i.data = d; save(); const el = $('.modal img'); if (el) el.src = d; }).catch(() => {});
 }
 
 /* ============ Nguyên vật liệu: tự bổ sung + AI tìm giá ============ */
@@ -1428,7 +1474,7 @@ const agSave = () => { clearTimeout(agSaveT); agSaveT = setTimeout(() => { store
 async function agentSend(text) {
   const ag = UI.ag; text = String(text || '').trim(); if ((!text && !ag.att.length) || ag.busy) return;
   if (!ST.apiKey) { toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
-  const atts = ag.att.splice(0), chat = S.agent.chat;
+  const atts = ag.att.splice(0), chat = S.agent.chat; if (atts.length) archiveAtts(atts);
   chat.push({ role: 'user', content: text, ts: Date.now(), att: atts.map(a => a.name) });
   const msg = { role: 'assistant', content: '', ts: Date.now(), model: ST.model, streaming: true, actions: [] }; chat.push(msg);
   ag.busy = true; ag.abort = new AbortController(); drawAgAtt(); agDraw();
@@ -1525,8 +1571,8 @@ function agentMount() {
   document.body.insertAdjacentHTML('beforeend', `<button id="agFab" data-act="agOpen" aria-label="Mở trợ lý AI" title="Trợ lý AI">${icoSvg('spark')}</button><div id="agScrim" data-act="agClose"></div>
     <aside id="agent" aria-label="Trợ lý AI"><div class="agh"><b class="sp">${icoSvg('spark')} Trợ lý AI</b><button class="btn sm" id="agWebBtn" data-act="agWeb" title="Cho AI tìm trên web (tốn thêm phí nhỏ)"></button><button class="btn sm icon" data-act="agClear" title="Xoá hội thoại" aria-label="Xoá hội thoại">${icoSvg('trash')}</button><button class="btn sm icon" data-act="agClose" title="Đóng" aria-label="Đóng">${icoSvg('x')}</button></div>
     <div id="agLog" class="agl chat"></div>
-    <div class="agc"><div class="row" id="agAtt"></div><textarea id="agIn" rows="2" placeholder="Hỏi, nhờ sửa công thức, thêm món mới, tìm giá…"></textarea>
-    <div class="row" style="margin-top:8px"><label class="btn sm"><input type="file" data-f="agimg" accept="image/*,application/pdf,.pdf" multiple hidden>${icoSvg('camera')} Ảnh / PDF</label><span class="sp"></span><button class="btn pri" id="agSend" data-act="agSend"></button></div></div></aside>`);
+    <div class="agc"><div class="row" id="agAtt"></div><textarea id="agIn" class="ai-in" placeholder="Hỏi, nhờ sửa công thức, thêm món mới, tìm giá…"></textarea>
+    <div class="row" style="margin-top:8px">${attBtn('agimg')}<span class="sp"></span><button class="btn pri" id="agSend" data-act="agSend"></button></div></div></aside>`);
   agDraw(); if (UI.ag.open) agentOpen(true);
 }
 function agentHide() { ['#agent', '#agFab', '#agScrim'].forEach(s => $(s)?.remove()); }
@@ -1563,7 +1609,7 @@ function openAccount() {
 }
 function signOut() {
   try { google.accounts.id.disableAutoSelect(); } catch (e) {}
-  localStorage.removeItem('rn-user'); localStorage.removeItem('rn-sync'); localStorage.removeItem('rn-sheet-id'); SY.on = false; SY.id = ''; SY.state = 'idle'; gTok = null; USER = null; showLogin();
+  localStorage.removeItem('rn-user'); localStorage.removeItem('rn-sync'); localStorage.removeItem('rn-sheet-id'); localStorage.removeItem('rn-folder-id'); SY.folder = ''; SY.placed = false; SY.on = false; SY.id = ''; SY.state = 'idle'; gTok = null; USER = null; showLogin();
 }
 function acceptUser(u) {
   const allow = (CFG.ALLOWED_EMAILS || []).map(x => x.toLowerCase());
@@ -1588,8 +1634,9 @@ function showLogin() {
 }
 
 /* ============ Đồng bộ Google Sheet ============ */
-const SHEET_TITLE = 'Ví công thức - dữ liệu', SCOPE = 'https://www.googleapis.com/auth/drive.file', CHUNK = 40000;
+const SHEET_TITLE = 'Ví công thức - dữ liệu - recipebook.bube-shop.com', SHEET_PREFIX = 'Ví công thức - dữ liệu', FOLDER_TITLE = 'Ví công thức - recipebook.bube-shop.com', DRIVE = 'https://www.googleapis.com/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file', CHUNK = 40000;
 const SY = { on: localStorage.getItem('rn-sync') === '1', state: 'idle', last: 0, err: '', id: localStorage.getItem('rn-sheet-id') || '' };
+SY.folder = localStorage.getItem('rn-folder-id') || '';
 let gTok = null, gExp = 0, tokClient = null, syncT = null, syncBusy = false;
 const syncLabel = () => !CFG.GOOGLE_CLIENT_ID ? '' : SY.state === 'busy' ? ' · ☁ Đang đồng bộ…' : SY.state === 'ok' ? ' · ☁ Đã lưu Google Sheet' : SY.state === 'need' ? ' · ⚠ Chưa nối Google Sheet' : SY.state === 'err' ? ' · ⚠ Chưa đồng bộ được' : '';
 function loadGsi() {
@@ -1612,13 +1659,58 @@ async function gapi(url, opt = {}) {
   return r.status === 204 ? null : r.json();
 }
 const SH = 'https://sheets.googleapis.com/v4/spreadsheets/';
+async function ensureFolder() {
+  if (SY.folder) { try { const f = await gapi(`${DRIVE}/${SY.folder}?fields=id,trashed`); if (!f.trashed) return SY.folder; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } SY.folder = ''; }
+  const q = encodeURIComponent(`name='${FOLDER_TITLE}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const f = await gapi(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
+  SY.folder = f.files?.length ? f.files[0].id : (await gapi(DRIVE + '?fields=id', { method: 'POST', body: JSON.stringify({ name: FOLDER_TITLE, mimeType: 'application/vnd.google-apps.folder' }) })).id;
+  localStorage.setItem('rn-folder-id', SY.folder); return SY.folder;
+}
 async function ensureSheet() {
-  if (SY.id) { try { await gapi(SH + SY.id + '?fields=spreadsheetId'); return SY.id; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; SY.id = ''; } }
-  const q = encodeURIComponent(`name='${SHEET_TITLE}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`);
-  const f = await gapi(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&orderBy=createdTime`);
-  if (f.files?.length) SY.id = f.files[0].id;
-  else SY.id = (await gapi(SH, { method: 'POST', body: JSON.stringify({ properties: { title: SHEET_TITLE }, sheets: [{ properties: { title: '_data' } }, { properties: { title: 'Công thức' } }, { properties: { title: 'Nguyên vật liệu' } }] }) })).spreadsheetId;
-  localStorage.setItem('rn-sheet-id', SY.id); return SY.id;
+  let ok = false;
+  if (SY.id) { try { await gapi(SH + SY.id + '?fields=spreadsheetId'); ok = true; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; SY.id = ''; } }
+  if (!ok) {
+    const q = encodeURIComponent(`name contains '${SHEET_PREFIX}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`);
+    const f = await gapi(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
+    if (f.files?.length) SY.id = f.files[0].id;
+    else SY.id = (await gapi(SH, { method: 'POST', body: JSON.stringify({ properties: { title: SHEET_TITLE }, sheets: [{ properties: { title: '_data' } }, { properties: { title: 'Công thức' } }, { properties: { title: 'Nguyên vật liệu' } }] }) })).spreadsheetId;
+  }
+  localStorage.setItem('rn-sheet-id', SY.id);
+  const fid = await ensureFolder();
+  if (!SY.placed) {
+    const info = await gapi(`${DRIVE}/${SY.id}?fields=name,parents`), par = info.parents || [], other = par.filter(x => x !== fid);
+    if (!par.includes(fid) || other.length || info.name !== SHEET_TITLE)
+      await gapi(`${DRIVE}/${SY.id}?fields=id${par.includes(fid) ? '' : '&addParents=' + fid}${other.length ? '&removeParents=' + other.join(',') : ''}`, { method: 'PATCH', body: JSON.stringify({ name: SHEET_TITLE }) });
+    SY.placed = true;
+  }
+  return SY.id;
+}
+/* Tệp người dùng tải lên (ảnh sản phẩm, ảnh/PDF công thức, tệp đính kèm) được lưu thêm vào thư mục Drive của app */
+const blobB64 = async b => (await fileToDataUrl(b)).split(',')[1];
+async function driveUpload(name, src, mime) {
+  if (!CFG.GOOGLE_CLIENT_ID || !USER || !(SY.on || (gTok && Date.now() < gExp - 60000))) return null;
+  try {
+    await getToken(false); const fid = await ensureFolder(); let type = mime, b64;
+    if (typeof src === 'string') { const m = src.match(/^data:([^;,]+);base64,(.*)$/); if (!m) return null; type = m[1]; b64 = m[2]; } else { type = src.type || mime || 'application/octet-stream'; b64 = await blobB64(src); }
+    const bd = 'rnb' + uid(), body = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [fid] })}\r\n--${bd}\r\nContent-Type: ${type}\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n--${bd}--`;
+    const r = await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body });
+    return { id: r.id, link: r.webViewLink || '' };
+  } catch (e) { return null; }
+}
+async function archiveAtts(atts) {
+  const out = []; for (const a of atts) { const x = await driveUpload(a.name, a.blob || a.url, a.kind === 'pdf' ? 'application/pdf' : ''); if (x) out.push({ name: a.name, ...x }); } return out;
+}
+const upBusy = new Set();
+function uploadImg(r, im) {
+  if (upBusy.has(im.id)) return Promise.resolve(); upBusy.add(im.id);
+  return driveUpload(`${r.name} - ${im.id}.jpg`, im.data, 'image/jpeg').then(x => { const rr = R(r.id), i2 = rr && (rr.images || []).find(i => i.id === im.id); if (x && i2) { i2.driveId = x.id; i2.link = x.link; save(); } }).finally(() => upBusy.delete(im.id));
+}
+async function uploadPendingImgs() {
+  let n = 0; for (const r of [...S.recipes]) for (const im of (r.images || [])) { if (n >= 10) return; if (im.src === 'upload' && im.data && !im.driveId) { n++; await uploadImg(r, im); } }
+}
+async function fetchDriveImg(im) {
+  await getToken(false); const res = await fetch(`${DRIVE}/${im.driveId}?alt=media`, { headers: { Authorization: 'Bearer ' + gTok } }); if (!res.ok) throw new Error('HTTP ' + res.status);
+  return fileToDataUrl(await res.blob());
 }
 async function pullRemote() {
   const v = await gapi(`${SH}${SY.id}/values/${encodeURIComponent('_data!A:A')}`);
@@ -1628,7 +1720,7 @@ async function pullRemote() {
 function payload() { return { app: 'recipe-notebook', version: 2, savedAt: Date.now(), recipes: S.recipes.map(r => ({ ...r, chat: undefined, draft: null, images: (r.images || []).map(({ data, ...im }) => im) })), materials: S.materials, deleted: S.meta.deleted || {} }; }
 async function pushRemote() {
   const js = JSON.stringify(payload()), rows = []; for (let i = 0; i < js.length; i += CHUNK) rows.push([js.slice(i, i + CHUNK)]);
-  const rc = [['Tên món', 'Phân loại', 'Số phiên bản', 'Giá cả mẻ (đ)', 'Giá 1 đơn vị (đ)', 'Đơn vị', 'Ảnh đại diện (link)', 'Nguồn công thức', 'Cập nhật']].concat(S.recipes.filter(r => !r.archived).map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), cv = coverOf(r); return [r.name, r.category || '', r.versions.length, st && st.hasCost ? Math.round(st.cost) : '', st && st.hasCost && yq ? Math.round(st.cost / yq) : '', v?.yield?.unit || '', cv && cv.url ? cv.url : '', (v?.sources || []).map(x => x.url).join(' '), fmtDate(r.updatedAt)]; }));
+  const rc = [['Tên món', 'Phân loại', 'Số phiên bản', 'Giá cả mẻ (đ)', 'Giá 1 đơn vị (đ)', 'Đơn vị', 'Ảnh đại diện (link)', 'Nguồn công thức', 'Cập nhật']].concat(S.recipes.filter(r => !r.archived).map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), cv = coverOf(r); return [r.name, r.category || '', r.versions.length, st && st.hasCost ? Math.round(st.cost) : '', st && st.hasCost && yq ? Math.round(st.cost / yq) : '', v?.yield?.unit || '', cv ? (cv.url || cv.link || '') : '', (v?.sources || []).map(x => x.url).join(' '), fmtDate(r.updatedAt)]; }));
   const mt = [['Nguyên vật liệu', 'Giá mua', 'Đơn vị mua', 'Giá chuẩn', 'Đơn vị chuẩn', 'Ước tính', 'Nguồn giá', 'Cập nhật']].concat(S.materials.map(m => [m.name, m.price ?? '', m.unit || '', m.ppb != null ? Math.round(m.ppb * 1000) / 1000 : '', m.base || '', m.est ? 'có' : '', m.src || '', fmtDate(m.updatedAt)]));
   await gapi(`${SH}${SY.id}/values:batchClear`, { method: 'POST', body: JSON.stringify({ ranges: ['_data!A:A', 'Công thức!A:Z', 'Nguyên vật liệu!A:Z'] }) });
   await gapi(`${SH}${SY.id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: [{ range: '_data!A1', values: rows }, { range: 'Công thức!A1', values: rc }, { range: 'Nguyên vật liệu!A1', values: mt }] }) });
@@ -1645,6 +1737,7 @@ async function syncNow(interactive) {
   if (!CFG.GOOGLE_CLIENT_ID || !USER || syncBusy) return; syncBusy = true; SY.state = 'busy'; setStatus(UI.stTxt);
   try {
     await getToken(interactive); await ensureSheet();
+    uploadPendingImgs().catch(() => {});
     const rem = await pullRemote(); if (rem) mergeData(rem);
     await store.set('db', S); await pushRemote();
     SY.on = true; localStorage.setItem('rn-sync', '1'); SY.state = 'ok'; SY.last = Date.now(); SY.err = '';
@@ -1661,7 +1754,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && SY
 function sheetCardHtml() {
   if (!CFG.GOOGLE_CLIENT_ID) return '';
   const st = SY.state === 'ok' ? `<span class="tag main">đã nối</span> lần cuối ${fmtDate(SY.last)}` : SY.state === 'busy' ? 'đang đồng bộ…' : SY.state === 'err' ? `<span style="color:var(--bad)">lỗi: ${esc(SY.err)}</span>` : 'chưa nối';
-  return `<div class="card"><b>☁ Google Sheet</b> ${st}<p class="sm mut" style="margin:6px 0">Công thức và bảng giá được lưu vào bảng tính “${esc(SHEET_TITLE)}” trong Google Drive của bạn, dùng chung cho máy tính và điện thoại.</p><div class="row">${SY.id ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${esc(SY.id)}">Mở bảng tính</a>` : ''}<button class="btn sm pri" id="aSync">${SY.state === 'ok' ? '🔄 Đồng bộ ngay' : '☁ Kết nối Google Sheet'}</button></div></div>`;
+  return `<div class="card"><b>☁ Google Sheet</b> ${st}<p class="sm mut" style="margin:6px 0">Công thức và bảng giá được lưu vào bảng tính “${esc(SHEET_TITLE)}” nằm trong thư mục “${esc(FOLDER_TITLE)}” ở Google Drive của bạn, dùng chung cho máy tính và điện thoại. Ảnh và tệp bạn tải lên cũng được lưu vào thư mục này.</p><div class="row">${SY.id && SY.state === 'ok' ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${esc(SY.id)}">Mở bảng tính</a>` : ''}<button class="btn sm pri" id="aSync">${SY.state === 'ok' ? '🔄 Đồng bộ ngay' : '☁ Kết nối Google Sheet'}</button></div></div>`;
 }
 
 function sheetGate() {

@@ -15,7 +15,7 @@ Một trang web tĩnh (không máy chủ, không phí vận hành). Đăng nhậ
 
 ## Dữ liệu nằm ở đâu
 
-Bảng tính “Ví công thức - dữ liệu” trong Drive của người dùng: tab `Công thức` và `Nguyên vật liệu` để xem, tab `_data` là bản đầy đủ app dùng (đừng sửa tay). App chỉ thấy file do chính nó tạo (quyền `drive.file`).
+Thư mục “Ví công thức - recipebook.bube-shop.com” trong Drive của người dùng (app tự tạo, dùng lại nếu đã có) chứa bảng tính “Ví công thức - dữ liệu - recipebook.bube-shop.com” và mọi tệp người dùng tải lên (ảnh sản phẩm, ảnh / PDF công thức, tệp đính kèm). Bảng tính có: tab `Công thức` và `Nguyên vật liệu` để xem, tab `_data` là bản đầy đủ app dùng (đừng sửa tay). App chỉ thấy file do chính nó tạo (quyền `drive.file`).
 
 ## Thử ở máy
 
