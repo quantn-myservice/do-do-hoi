@@ -3,7 +3,7 @@
  * - Tệp tĩnh (icon, manifest): lấy từ bộ nhớ đệm trước.
  * - Lời gọi OpenRouter (khác nguồn) không bị chặn hay lưu lại.
  * Đổi CACHE khi thay danh sách SHELL. */
-const CACHE = 'vi-cong-thuc-v5';
+const CACHE = 'vi-cong-thuc-v6';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'config.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
