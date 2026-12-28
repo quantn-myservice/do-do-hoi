@@ -424,7 +424,7 @@ function commitDraft() {
   UI.viewVer = v.id; UI.editing = false; UI.tab = 'view'; save(); render(); toast(`Đã lưu phiên bản v${v.no}`);
 }
 function selectRecipe(id) {
-  UI.sel = id; UI.page = 'recipes'; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; const r = cur(); UI.tab = 'view'; UI.viewVer = null; UI.editing = !!(r && r.draft); UI.scale = 1; UI.cmpA = UI.cmpB = null; UI.drawer = false; render();
+  UI.sel = id; UI.page = 'recipes'; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; const r = cur(); UI.tab = 'view'; UI.viewVer = null; UI.editing = false; UI.scale = 1; UI.cmpA = UI.cmpB = null; UI.drawer = false; render();
 }
 
 /* ============ Hiển thị ============ */
@@ -487,7 +487,7 @@ function table(rows, opts = {}) {
 function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const st = stats(v.ings, UI.scale, v.baseId), yq = v.yield?.qty, per = yq && st.hasCost ? st.cost / (yq * UI.scale) : null;
-  return `<div class="actions">
+  return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Bạn có một bản đang sửa dở, chưa lưu.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `<div class="actions">
       <button class="btn sm pri" data-act="barOpen" data-id="edit">✨ Sửa bằng AI</button><button class="btn sm" data-act="analyze">✨ Phân tích</button><button class="btn sm" data-act="edit">✏ Sửa tay</button></div>
     <details class="scale" ${UI.scale !== 1 ? 'open' : ''}><summary>Nhân số lượng (làm mẻ lớn hơn / nhỏ hơn)</summary>
       <div class="row" style="margin-top:8px"><input style="width:90px" inputmode="decimal" value="${fmtQty(UI.scale)}" data-f="scale">${[0.5, 2, 3].map(k => `<button class="btn sm" data-act="scale" data-id="${k}">×${k}</button>`).join('')}<button class="btn sm" data-act="scale" data-id="1">Gốc</button></div></details>
@@ -949,6 +949,8 @@ const ACT = {
   barApply, matApply,
   barClose: () => { UI.bar = null; UI.barMode = null; closeModal(); },
   barOpen: d => openBar(d.id),
+  resumeEdit: () => { UI.editing = true; UI.tab = 'view'; renderMain(); },
+  dropDraft: () => { const r = cur(); r.draft = null; UI.editing = false; save(); renderMain(); },
   sample: addSample,
   settings: openSettings,
   backup: openBackup,
