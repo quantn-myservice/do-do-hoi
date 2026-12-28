@@ -323,6 +323,9 @@ a.btn.pri{color:#fff}
 }
 textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;padding:12px 14px;resize:none}
 @media (max-width:820px){textarea.ai-in{min-height:110px}}
+.grid th,.grid td{border:1px solid var(--line)}.grid th{background:#faf6f0;position:sticky;top:0}
+.grid td.num{text-align:right}.grid td:first-child{min-width:150px}.grid .tag{white-space:nowrap}
+@media (max-width:820px){.grid th,.grid td{padding:8px 6px;font-size:14px}}
 </style>
 </head>
 <body>
@@ -562,16 +565,14 @@ function viewHtml(r, v) {
   return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Bạn có một bản đang sửa dở, chưa lưu.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `<div class="actions">
       <button class="btn sm pri" data-act="barOpen" data-id="edit">✨ Sửa bằng AI</button><button class="btn sm" data-act="analyze">✨ Phân tích</button><button class="btn sm" data-act="edit">✏ Sửa tay</button></div>
     ${galleryHtml(r)}
-    <details class="scale" ${UI.scale !== 1 ? 'open' : ''}><summary>Nhân số lượng (làm mẻ lớn hơn / nhỏ hơn)</summary>
+    <details class="scale" ${UI.scale !== 1 ? 'open' : ''}><summary>Nhân số lượng</summary>
       <div class="row" style="margin-top:8px"><input style="width:90px" inputmode="decimal" value="${fmtQty(UI.scale)}" data-f="scale">${[0.5, 2, 3].map(k => `<button class="btn sm" data-act="scale" data-id="${k}">×${k}</button>`).join('')}<button class="btn sm" data-act="scale" data-id="1">Gốc</button></div></details>
-    ${UI.scale !== 1 ? `<div class="banner" style="border-radius:10px;margin-bottom:12px">Đang xem số lượng nhân ×${fmtQty(UI.scale)}. Để lưu thành công thức mới, hãy dùng "Sửa".</div>` : ''}
+    ${UI.scale !== 1 ? `<div class="banner" style="border-radius:10px;margin-bottom:12px">Đang xem số lượng nhân ×${fmtQty(UI.scale)}</div>` : ''}
     <div class="card"><div class="row sm mut" style="margin-bottom:8px"><span>Phiên bản v${v.no} · ${fmtDate(v.createdAt)}</span>${yq ? `<span>· Sản lượng: <b>${fmtQty(yq * UI.scale)} ${esc(v.yield.unit)}</b></span>` : ''}</div>
       ${v.changeNote ? `<div class="sm" style="margin-bottom:10px">📝 <i>${esc(v.changeNote)}</i></div>` : ''}
       ${table(st.rows, { showCost: st.hasCost, hasBase: !!v.baseId })}
       ${missingHtml(st)}
       <div class="row sm" style="margin-top:10px"><span>Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b></span></div>${costKpis(st, v, UI.scale)}</div>
-    ${(v.sources || []).length ? `<div class="card"><h3 style="margin-top:0">Nguồn công thức</h3>${sourcesHtml(v.sources)}<div class="xs mut">Công thức do AI tìm hoặc tổng hợp từ các trang trên. Hãy mở nguồn để đối chiếu và làm thử mẻ nhỏ trước.</div></div>` : ''}
-    ${(r.files || []).length ? `<div class="card"><h3 style="margin-top:0">Tệp gốc đã lưu trong Google Drive</h3><ul class="srcs">${r.files.map(f => `<li>${icoSvg('file')} ${f.link ? linkHtml(f.link, f.name) : esc(f.name)}</li>`).join('')}</ul></div>` : ''}
     ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
     ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
     ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú từ AI</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}`;
@@ -579,26 +580,26 @@ function viewHtml(r, v) {
 function costKpis(st, v, scale = 1) {
   if (!st.hasCost) return '';
   const yq = parseQty(v.yield?.qty), un = v.yield?.unit || 'phần', per = yq ? st.cost / (yq * scale) : null;
-  return `<div class="kpis"><div class="kpi"><div class="xs mut">Giá cả bộ công thức</div><b>${fmtMoney(st.cost)}</b><div class="xs mut">tổng nguyên liệu${st.est ? ', có giá ước tính' : ''}</div></div>
-    <div class="kpi"><div class="xs mut">Giá 1 ${esc(un)} thành phẩm</div><b>${per != null ? fmtMoney(per) : 'Chưa tính được'}</b><div class="xs mut">${per != null ? 'làm ra ' + fmtQty(yq * scale) + ' ' + esc(un) : 'hãy ghi sản lượng ở mục Sửa'}</div></div></div>`;
+  return `<div class="kpis"><div class="kpi"><div class="xs mut">Giá cả bộ công thức</div><b>${fmtMoney(st.cost)}</b></div>
+    <div class="kpi"><div class="xs mut">Giá 1 ${esc(un)} thành phẩm</div><b>${per != null ? fmtMoney(per) : '-'}</b></div></div>`;
 }
 function editorHtml(r) {
   const d = r.draft; if (!d) { r.draft = blankDraft(); return editorHtml(r); }
   const prev = d.fromId ? verById(r, d.fromId) : null;
   return `<div class="card"><h3 style="margin-top:0">${prev ? `Đang sửa từ bản v${prev.no} - khi lưu sẽ thành phiên bản mới` : 'Công thức mới'}</h3>
     <div class="row"><div class="sp" style="min-width:200px"><label class="xs mut">Tên công thức</label><input data-f="name" value="${esc(r.name)}"></div>
-    <div class="sp" style="min-width:160px"><label class="xs mut">Phân loại (vd: bánh, nước sốt)</label><input data-f="category" value="${esc(r.category)}"></div>
-    <div class="sp" style="min-width:160px"><label class="xs mut">Nhãn (cách nhau dấu phẩy)</label><input data-f="tags" value="${esc(r.tags.join(', '))}"></div></div>
-    ${(d.sources || []).length ? `<div class="xs mut" style="margin-top:10px">Nguồn công thức (giữ nguyên khi lưu):</div>${sourcesHtml(d.sources)}` : ''}<div class="row" style="margin-top:10px"><div><label class="xs mut">Làm ra được</label><br><input style="width:90px" data-f="yq" value="${esc(d.yq)}" placeholder="số"></div><div><label class="xs mut">đơn vị</label><br><input style="width:140px" data-f="yu" list="units" value="${esc(d.yu)}" placeholder="cái, phần, g…"></div></div></div>
+    <div class="sp" style="min-width:160px"><label class="xs mut">Phân loại</label><input data-f="category" value="${esc(r.category)}"></div>
+    <div class="sp" style="min-width:160px"><label class="xs mut">Nhãn</label><input data-f="tags" value="${esc(r.tags.join(', '))}"></div></div>
+    <div class="row" style="margin-top:10px"><div><label class="xs mut">Làm ra được</label><br><input style="width:90px" data-f="yq" value="${esc(d.yq)}" placeholder="số"></div><div><label class="xs mut">đơn vị</label><br><input style="width:140px" data-f="yu" list="units" value="${esc(d.yu)}" placeholder="cái, phần, g…"></div></div></div>
   <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="ed"><thead><tr><th>Tên</th><th>Số lượng</th><th>Đơn vị</th><th class="num">Chi phí</th><th>Ghi chú</th><th title="Chọn nguyên liệu làm gốc (100%) để xem % so với gốc, vd bột mì">Gốc</th><th class="num">% tổng</th><th></th></tr></thead>
     <tbody>${d.ings.map((i, n) => `<tr class="er"><td class="c-name"><input data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="Tên nguyên liệu, vd: Bột mì" style="min-width:150px"></td><td class="c-qty"><input data-i="${n}" data-k="qty" value="${esc(i.qty)}" inputmode="decimal" placeholder="Số lượng" style="width:80px"></td><td class="c-unit"><input data-i="${n}" data-k="unit" list="units" value="${esc(i.unit)}" placeholder="Đơn vị" style="width:110px"></td><td class="c-cost num sm" data-cost="${n}" style="min-width:90px"></td><td class="c-note"><input data-i="${n}" data-k="note" value="${esc(i.note)}" placeholder="Ghi chú (không bắt buộc)" style="min-width:120px"></td><td class="hm" style="text-align:center"><input type="radio" name="base" data-base="${i.id}" ${d.baseId === i.id ? 'checked' : ''}></td><td class="num mut hm" data-pct="${n}"></td><td class="c-del"><button class="btn sm danger" data-act="delRow" data-id="${n}" title="Xoá dòng" aria-label="Xoá dòng">✕</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="8" class="sm" id="edTotals"></td></tr></tfoot></table></div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="addRow">＋ Thêm nguyên liệu</button><button class="btn sm" data-act="clearBase">Bỏ chọn nguyên liệu gốc</button><span class="xs mut">Giá lấy từ trang “🧂 Nguyên vật liệu”, tự cập nhật khi giá đổi.</span></div></div>
-  <div class="card"><h3 style="margin-top:0">Cách làm (mỗi dòng là một bước)</h3><textarea data-f="steps" style="min-height:150px">${esc(d.steps)}</textarea>
-    <h3>Ghi chú</h3><textarea data-f="notes" style="min-height:70px" placeholder="Mẹo, lưu ý, nhiệt độ lò, thời gian…">${esc(d.notes)}</textarea></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="addRow">＋ Thêm nguyên liệu</button><button class="btn sm" data-act="clearBase">Bỏ chọn nguyên liệu gốc</button></div></div>
+  <div class="card"><h3 style="margin-top:0">Cách làm</h3><textarea data-f="steps" style="min-height:150px">${esc(d.steps)}</textarea>
+    <h3>Ghi chú</h3><textarea data-f="notes" style="min-height:70px" placeholder="Ghi chú">${esc(d.notes)}</textarea></div>
   <div class="card"><h3 style="margin-top:0">${prev ? 'Bản này khác bản trước ở điểm nào?' : 'Ghi chú cho bản đầu tiên (không bắt buộc)'}</h3>
-    <input data-f="changeNote" value="${esc(d.changeNote)}" placeholder="${prev ? 'Để trống, sổ tay sẽ tự ghi những gì bạn đã đổi' : 'vd: Công thức gốc của mẹ'}">
-    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="commit">💾 Lưu thành phiên bản mới</button><button class="btn" data-act="cancelEdit">${prev ? 'Bỏ chỉnh sửa' : 'Huỷ'}</button><span class="xs mut">Bản nháp tự lưu - thoát ra rồi quay lại vẫn còn.</span></div></div>`;
+    <input data-f="changeNote" value="${esc(d.changeNote)}" placeholder="${prev ? 'Ghi chú thay đổi' : 'Ghi chú'}">
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="commit">💾 Lưu thành phiên bản mới</button><button class="btn" data-act="cancelEdit">${prev ? 'Bỏ chỉnh sửa' : 'Huỷ'}</button></div></div>`;
 }
 function updateEdTotals() {
   const r = cur(); if (!r?.draft) return; const d = r.draft, st = stats(d.ings, 1, d.baseId), yq = parseQty(d.yq);
@@ -608,19 +609,19 @@ function updateEdTotals() {
 }
 function versHtml(r) {
   const list = [...r.versions].sort((a, b) => b.no - a.no).filter(v => UI.showArch || !v.archived);
-  if (!r.versions.length) return `<div class="card empty">Chưa có phiên bản nào. Hãy lưu công thức lần đầu ở tab "Công thức".</div>`;
+  if (!r.versions.length) return `<div class="card empty">Chưa có phiên bản nào</div>`;
   const hidden = r.versions.filter(v => v.archived).length;
-  return `<p class="sm mut">Mỗi lần lưu là một phiên bản - không bị ghi đè. Muốn quay lại bản cũ: bấm <b>Dùng làm bản chính</b>.</p>` + list.map(v => {
+  return list.map(v => {
     const st = stats(v.ings), idx = r.versions.indexOf(v), prev = [...r.versions].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0];
     return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${v.id === r.mainId ? '<span class="tag main">Bản đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
       <div class="sm" style="margin:4px 0">📝 ${esc(v.changeNote || '-')} <button class="btn sm" data-act="editNote" data-id="${v.id}" style="padding:1px 8px">sửa</button></div>
-      <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú AI' : ''}${(v.sources || []).length ? ' · ' + v.sources.length + ' nguồn' : ''}</div>
+      <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú AI' : ''}</div>
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">👁 Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">⚖ So với v${prev.no}</button>` : ''}${v.id !== r.mainId ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Dùng làm bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Tạo bản mới từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}">${v.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>` : ''}</div></div></div>`;
   }).join('') + (hidden ? `<button class="btn sm" data-act="toggleArch">${UI.showArch ? 'Ẩn' : 'Hiện'} ${hidden} bản đã lưu trữ</button>` : '');
 }
 function cmpHtml(r) {
   const vs = [...r.versions].sort((a, b) => b.no - a.no);
-  if (vs.length < 2) return `<div class="card empty">Cần ít nhất 2 phiên bản để so sánh.<br>Hãy sửa công thức và lưu thành bản mới.</div>`;
+  if (vs.length < 2) return `<div class="card empty">Cần ít nhất 2 phiên bản để so sánh</div>`;
   if (!verById(r, UI.cmpB)) UI.cmpB = vs[0].id; if (!verById(r, UI.cmpA) || UI.cmpA === UI.cmpB) UI.cmpA = (vs.find(v => v.id !== UI.cmpB) || vs[1]).id;
   const A = verById(r, UI.cmpA), B = verById(r, UI.cmpB), d = compareVersions(A, B);
   const opts = sel => vs.map(v => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>v${v.no} - ${fmtDay(v.createdAt)} - ${esc((v.changeNote || '').slice(0, 40))}</option>`).join('');
@@ -731,18 +732,18 @@ function schedChat(r) { if (chatRaf) return; chatRaf = requestAnimationFrame(() 
 function drawChat() { const e = $('#chatLog'); if (!e) return; const r = cur(); e.innerHTML = chatHtml(r); scrollChat(); const b = $('#sendBtn'); if (b) { b.textContent = UI.busy ? '■ Dừng' : 'Gửi'; } }
 function scrollChat(force) { const m = $('#main'); if (!m) return; const el = $('#chatEnd'); if (el && (force || m.scrollHeight - m.scrollTop - m.clientHeight < 260)) el.scrollIntoView({ block: 'end' }); }
 function chatHtml(r) {
-  if (!r.chat.length) return `<div class="card sm mut">Hỏi bất cứ điều gì về công thức này: "Vì sao bánh bị xẹp?", "Giảm đường còn bao nhiêu thì vẫn ngon?", "So với bản trước bản này tốt hơn không?". AI luôn biết nội dung công thức và lịch sử các phiên bản.</div>`;
+  if (!r.chat.length) return '';
   return r.chat.map((m, i) => m.role === 'user'
     ? `<div class="msg user">${esc(m.content)}${m.ver ? `<div class="msgmeta">về v${m.ver}</div>` : ''}</div>`
     : `<div class="msg ai">${m.content ? md(m.content) : (m.streaming ? '<span class="dots">Đang suy nghĩ</span>' : '')}${m.streaming && m.content ? '<span class="dots"></span>' : ''}${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${m.stopped ? '<div class="xs mut">(đã dừng)</div>' : ''}
       ${!m.streaming && m.content ? `<div class="msgmeta"><span>${esc(m.model || '')}${m.cost != null ? ' · ' + (m.cost < 0.0005 ? '< 0,001' : String(Math.round(m.cost * 1000) / 1000).replace('.', ',')) + ' $' : ''}</span><button class="btn sm" data-act="pin" data-id="${i}">📌 Ghim vào phiên bản</button>${extractJSON(m.content) ? `<button class="btn sm pri" data-act="proposal" data-id="${i}">📋 Tạo bản nháp từ đề xuất này</button>` : ''}</div>` : ''}</div>`).join('') + '<div id="chatEnd"></div>';
 }
 function aiHtml(r) {
-  if (!ST.apiKey) return `<div class="card"><h3 style="margin-top:0">Bật AI trong 2 phút (làm một lần)</h3><ol><li>Mở <b>openrouter.ai</b>, đăng ký tài khoản (có thể dùng Google).</li><li>Vào mục <b>Keys</b> → <b>Create Key</b> → copy khoá (dãy chữ bắt đầu bằng <code>sk-or-</code>).</li><li>Nạp vài đô (khoảng 5$ dùng được rất lâu), hoặc chỉ dùng mô hình có nhãn <b>Miễn phí</b>.</li><li>Bấm nút bên dưới, dán khoá vào.</li></ol><button class="btn pri" data-act="settings">⚙ Dán khoá OpenRouter</button></div>`;
+  if (!ST.apiKey) return `<div class="card"><button class="btn pri" data-act="settings">⚙ Dán khoá OpenRouter</button></div>`;
   return `<div class="row sm" style="margin-bottom:10px"><span class="mut">Mô hình: <b>${esc(ST.model)}</b></span><button class="btn sm" data-act="settings">đổi</button><span class="sp"></span><label class="sm"><input type="checkbox" data-f="allVers" ${UI.allVers ? 'checked' : ''}> Gửi kèm mọi phiên bản</label><button class="btn sm" data-act="clearChat">🗑 Xoá hội thoại</button></div>
   <div class="row" style="margin-bottom:12px">${QUICK.map(([l], n) => `<button class="chip" data-act="quick" data-id="${n}">${l}</button>`).join('')}</div>
   <div class="chat" id="chatLog">${chatHtml(r)}</div>
-  <div class="card chatbox"><textarea id="chatIn" class="ai-in" placeholder="Gõ câu hỏi… (Enter để gửi, Shift+Enter xuống dòng)"></textarea><div class="row" style="margin-top:8px"><span class="xs mut sp">AI có thể sai - hãy làm thử mẻ nhỏ trước khi áp dụng.</span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
+  <div class="card chatbox"><textarea id="chatIn" class="ai-in" placeholder="Hỏi AI về công thức này"></textarea><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
 }
 async function sendAI(text, extra) {
   const r = cur(); if (!r) return;
@@ -770,15 +771,14 @@ function confirmBox(title, msg, ok = 'Đồng ý', danger = false) {
 }
 function openSettings() {
   modal(`<h2>⚙ Cài đặt AI</h2>
-  <label class="sm"><b>Khoá OpenRouter</b> (lấy tại openrouter.ai/keys)</label>
+  <label class="sm"><b>Khoá OpenRouter</b></label>
   <input type="password" id="sKey" value="${esc(ST.apiKey)}" placeholder="sk-or-..." autocomplete="off">
-  <div class="xs mut" style="margin:4px 0 12px">Khoá chỉ lưu trong máy này, không gửi đi đâu ngoài OpenRouter. Nên đặt <b>hạn mức chi tiêu</b> cho khoá ở trang Keys để không lo tốn quá tay.</div>
   <label class="sm"><b>Mô hình AI</b></label>
   <input type="text" id="sModel" value="${esc(ST.model)}">
   <div class="row" style="margin-top:8px"><button class="btn sm" id="sLoad">Chọn từ danh sách</button><span class="xs mut" id="sModelMsg"></span></div>
   <input type="text" id="sSearch" placeholder="Tìm mô hình: claude, gpt, gemini, free…" style="display:none;margin-top:8px"><div class="models" id="sList" style="display:none"></div>
-  <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="sWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Cho AI tìm trên mạng</b> (tìm công thức, giá nguyên vật liệu, ảnh sản phẩm và ghi nguồn). Mỗi lần tìm tốn thêm khoảng 0,01 đến 0,02 $ trên OpenRouter.</span></label>
-  <label class="sm" style="display:block;margin-top:14px"><b>Giới thiệu ngắn về bạn / cửa hàng</b> (AI sẽ dựa vào đó để trả lời sát hơn)</label>
+  <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="sWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Cho AI tìm trên mạng</b></span></label>
+  <label class="sm" style="display:block;margin-top:14px"><b>Giới thiệu ngắn về bạn / cửa hàng</b></label>
   <textarea id="sAbout" style="min-height:70px">${esc(ST.about)}</textarea>
   <div class="row" style="margin-top:14px"><button class="btn" id="sTest">Kiểm tra kết nối</button><span class="sm" id="sMsg"></span><span class="sp"></span><button class="btn" id="sCancel">Đóng</button><button class="btn pri" id="sSave">Lưu</button></div>`);
   const readForm = () => { ST.apiKey = $('#sKey').value.trim(); ST.model = $('#sModel').value.trim() || DEF_MODEL; ST.about = $('#sAbout').value.trim(); ST.web = $('#sWeb').checked; saveSettings(); };
@@ -815,7 +815,7 @@ const exportData = () => ({ app: 'recipe-notebook', version: 1, exportedAt: Date
 function exportNow() {
   const b = new Blob([JSON.stringify(exportData(), null, 1)], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = `cong-thuc-sao-luu-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  S.meta.lastExport = Date.now(); save(); toast('Đã tải bản sao lưu - hãy cất file này ở nơi an toàn (Google Drive, USB…)'); renderMain();
+  S.meta.lastExport = Date.now(); save(); toast('Đã tải bản sao lưu'); renderMain();
 }
 function importFile(file) {
   const fr = new FileReader();
@@ -830,8 +830,8 @@ function openBackup() {
   modal(`<h2>💾 Sao lưu & khôi phục</h2>
   <p class="sm">Công thức được lưu <b>ngay trong trình duyệt của máy này</b>. Nếu xoá dữ liệu duyệt web hoặc đổi máy, công thức sẽ mất - vì vậy hãy sao lưu thỉnh thoảng.</p>
   <div class="card"><b>Lần sao lưu gần nhất:</b> ${S.meta.lastExport ? fmtDate(S.meta.lastExport) : 'chưa có'}<div class="row" style="margin-top:10px"><button class="btn pri" id="bExp">⬇ Tải bản sao lưu về máy</button></div></div>
-  ${hasFS() ? `<div class="card"><b>Tự động sao lưu</b> ${UI.fileOK === true ? '<span class="tag main">đang bật</span>' : ''}<p class="sm mut" style="margin:6px 0">Chọn một file (nên đặt trong thư mục Google Drive / iCloud / OneDrive), sổ tay sẽ tự ghi bản mới vào đó mỗi khi bạn lưu.</p><button class="btn" id="bAuto">${fileH ? 'Chọn lại file' : 'Chọn file sao lưu tự động'}</button>${fileH && UI.fileOK !== true ? ' <button class="btn" id="bGrant">Bật lại</button>' : ''}</div>` : '<p class="xs mut">Trình duyệt này không hỗ trợ tự động sao lưu (hãy dùng Chrome hoặc Edge để có tính năng này).</p>'}
-  <div class="card"><b>Khôi phục từ file</b><p class="sm mut" style="margin:6px 0">Công thức trong file sẽ được gộp vào sổ tay hiện tại, không xoá gì.</p><input type="file" id="bFile" accept=".json,application/json"></div>
+  ${hasFS() ? `<div class="card"><b>Tự động sao lưu</b> ${UI.fileOK === true ? '<span class="tag main">đang bật</span>' : ''}<button class="btn" id="bAuto">${fileH ? 'Chọn lại file' : 'Chọn file sao lưu tự động'}</button>${fileH && UI.fileOK !== true ? ' <button class="btn" id="bGrant">Bật lại</button>' : ''}</div>` : ''}
+  <div class="card"><b>Khôi phục từ file</b><input type="file" id="bFile" accept=".json,application/json"></div>
   <div class="row" style="justify-content:flex-end"><button class="btn" id="bClose">Đóng</button></div>`);
   $('#bClose').onclick = closeModal; $('#bExp').onclick = exportNow; $('#bFile').onchange = e => e.target.files[0] && importFile(e.target.files[0]);
   const auto = $('#bAuto'); if (auto) auto.onclick = async () => { try { fileH = await showSaveFilePicker({ suggestedName: 'cong-thuc-sao-luu.json', types: FILE_TYPES }); await idbKV('fh', fileH); UI.fileOK = true; fileBackupSoon(); closeModal(); renderMain(); toast('Đã bật tự động sao lưu'); } catch (e) {} };
@@ -883,6 +883,10 @@ function ingCost(i, q) {
   return null;
 }
 function migrate() {
+  S.recipes.forEach(r => r.versions.forEach(v => {
+    if (v.changeNote) v.changeNote = v.changeNote.replace(/\s*\((có ghi nguồn|cách làm do AI soạn)\)/g, '').replace(/\s*[,-]\s*hãy kiểm tra lại( số liệu)?/g, '').trim();
+    if (v.notes) v.notes = v.notes.replace(/^⚠[^\n]*\n*/, '').trim();
+  }));
   S.materials = S.materials || []; S.agent = S.agent || { chat: [] }; S.materials.forEach(normMat);
   if (S.meta.matMig) return;
   S.recipes.forEach(r => r.versions.forEach(v => v.ings.forEach(i => {
@@ -909,36 +913,35 @@ function unpricedList() {
 function matConv(m) { const o = []; if (m.perG) o.push(`1 ${esc(m.unit)} ≈ ${fmtQty(m.perG)} g`); if (m.dens) o.push(`1 ml ≈ ${fmtQty(m.dens)} g`); if (m.pieces) o.push(`1 ${esc(m.pieces.unit)} ≈ ${fmtQty(m.pieces.g)} g`); return o.join(', '); }
 function matRowsHtml() {
   const q = norm(UI.mq), list = S.materials.filter(m => !q || norm(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  if (!list.length) return `<tr><td colspan="6" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào. Bấm “Thêm / đổi giá” để nhờ AI, hoặc tạo công thức: nguyên liệu mới sẽ tự được thêm vào đây.'}</td></tr>`;
-  return list.map(m => { const n = matUsage(m); return `<tr data-act="matEdit" data-id="${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}${matConv(m) ? `<div class="xs mut mob">${matConv(m)}</div>` : ''}${m.note ? `<div class="xs mut">${esc(m.note)}</div>` : ''}${m.src ? `<div class="xs">${icoSvg('link')} ${linkHtml(m.src, m.srcTitle)}</div>` : ''}</td><td class="num">${m.price != null ? `<b>${fmtMoney(m.price)}</b> <span class="mut">/ ${esc(m.unit)}</span>` : '<span class="mut">Chưa có giá</span>'}</td><td class="num">${m.ppb != null ? `<b>${fmtPpb(m)}</b>` : ''}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n ? n + ' công thức' : '-'}</td><td class="xs mut hm">${fmtDay(m.updatedAt)}</td></tr>`; }).join('');
+  if (!list.length) return `<tr><td colspan="7" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào'}</td></tr>`;
+  return list.map(m => { const n = matUsage(m); return `<tr data-act="matEdit" data-id="${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num">${m.price != null ? fmtMoney(m.price).replace(' đ', '') : ''}</td><td>${esc(m.unit || '')}</td><td class="num"><b>${m.ppb != null ? fmtSmall(m.ppb) : ''}</b></td><td>${esc(m.base || '')}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n || ''}</td></tr>`; }).join('');
 }
 function matPageHtml() {
   const un = unpricedList();
-  return `<div class="head"><div class="row"><h2 class="sp mat-h">🧂 Nguyên vật liệu</h2><button class="btn pri" data-act="barOpen" data-id="mat">✨ <span class="hm">Thêm / đổi giá</span><span class="mo">Thêm giá</span></button></div>
-    <div class="xs mut" style="padding:6px 0 14px">Nhập giá ở đây một lần, mọi công thức tự tính giá thành. Giá luôn được quy về đơn vị chuẩn (đ/g, đ/ml hoặc đ/cái) nên công thức ghi g, ml, muỗng hay quả đều tính cùng một cách. Giá có nhãn “ước tính” là giá AI tìm trên mạng, hãy sửa lại cho đúng với nơi bạn mua.</div></div>
+  return `<div class="head"><div class="row"><h2 class="sp mat-h">🧂 Nguyên vật liệu</h2><button class="btn pri" data-act="barOpen" data-id="mat">✨ <span class="hm">Thêm / đổi giá</span><span class="mo">Thêm giá</span></button></div></div>
   <div class="body">${un.length ? `<div class="card" style="background:var(--warn2);border-color:#ecd9a7"><b>Có ${un.length} nguyên liệu trong công thức chưa có giá:</b><div class="row" style="margin-top:8px">${un.map(x => `<button class="chip" data-act="addMat" data-name="${esc(x.name)}" data-unit="${esc(x.unit)}">＋ ${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     <input type="text" placeholder="Tìm nguyên vật liệu…" value="${esc(UI.mq)}" data-f="matsearch" style="margin-bottom:12px">
-    <div class="card" style="padding:4px 8px"><div class="tw"><table><thead><tr><th>Tên</th><th class="num">Giá mua</th><th class="num" title="Giá quy về đ/g, đ/ml hoặc đ/cái để tính giá thành nhất quán">Giá chuẩn</th><th class="hm">Quy đổi</th><th class="num hm">Đang dùng</th><th class="hm">Cập nhật</th></tr></thead><tbody id="matBody">${matRowsHtml()}</tbody></table></div></div></div>`;
+    <div class="card" style="padding:4px 8px"><div class="tw"><table class="grid"><thead><tr><th>Tên</th><th class="num">Giá mua (đ)</th><th>Đơn vị mua</th><th class="num">Giá chuẩn (đ)</th><th>Đơn vị chuẩn</th><th class="hm">Quy đổi</th><th class="num hm">Số công thức</th></tr></thead><tbody id="matBody">${matRowsHtml()}</tbody></table></div></div></div>`;
 }
 function openMat(id, preset) {
   const m = id ? S.materials.find(x => x.id === id) : null, v = m || preset || { name: '', unit: 'kg', price: null, perG: null, dens: null, pieces: null, note: '', est: false };
   modal(`<h2>${m ? 'Sửa' : 'Thêm'} nguyên vật liệu</h2>
-    <label class="sm">Tên <span class="mut">(viết giống trong công thức)</span></label><input id="mName" value="${esc(v.name)}">
+    <label class="sm">Tên</label><input id="mName" value="${esc(v.name)}">
     <div class="row" style="margin-top:10px"><div style="flex:1;min-width:140px"><label class="sm">Giá mua (đ)</label><input id="mPrice" inputmode="decimal" value="${esc(v.price != null ? fmtQty(v.price) : '')}" placeholder="vd: 22000"></div>
     <div style="flex:1;min-width:140px"><label class="sm">cho mỗi</label><input id="mUnit" list="munits" value="${esc(v.unit)}" placeholder="kg, lít, quả…"></div></div>
-    <div class="card" style="margin:10px 0 0;background:var(--bg);padding:10px 12px"><div class="sm"><b>Giá chuẩn:</b> <span id="mStd"></span></div><div class="xs mut">Công thức tính theo giá chuẩn này, nên ghi g, ml, muỗng hay quả đều ra giá thành nhất quán.</div></div>
-    <div id="mG" style="margin-top:10px"><label class="sm">Quy đổi sang gam <span class="mut">(không bắt buộc)</span></label>
+    <div class="card" style="margin:10px 0 0;background:var(--bg);padding:10px 12px"><div class="sm"><b>Giá chuẩn:</b> <span id="mStd"></span></div></div>
+    <div id="mG" style="margin-top:10px"><label class="sm">Quy đổi sang gam</label>
       <div class="row"><span>1</span><b id="mU2">${esc(v.unit)}</b><span>≈</span><input id="mPerG" inputmode="decimal" style="width:100px" value="${esc(v.perG ? fmtQty(v.perG) : '')}"><span>g</span></div>
-      <div class="xs mut">Cần khi mua theo quả / cái / gói… mà công thức ghi bằng gam. Ví dụ: 1 quả trứng ≈ 55 g.</div></div>
-    <div id="mD" style="margin-top:10px"><label class="sm">Khối lượng riêng <span class="mut">(không bắt buộc)</span></label>
+      </div>
+    <div id="mD" style="margin-top:10px"><label class="sm">Khối lượng riêng</label>
       <div class="row"><span>1 ml ≈</span><input id="mDens" inputmode="decimal" style="width:100px" value="${esc(v.dens ? fmtQty(v.dens) : '')}"><span>g</span></div>
-      <div class="xs mut">Cần khi mua theo lít mà công thức ghi bằng gam. Nước = 1, sữa ≈ 1,03, dầu ăn ≈ 0,92.</div></div>
-    <div id="mP" style="margin-top:10px"><label class="sm">Dùng theo cái <span class="mut">(không bắt buộc)</span></label>
+      </div>
+    <div id="mP" style="margin-top:10px"><label class="sm">Dùng theo cái</label>
       <div class="row"><span>1</span><input id="mPcU" list="units" style="width:110px" placeholder="củ, quả…" value="${esc(v.pieces?.unit || '')}"><span>≈</span><input id="mPcG" inputmode="decimal" style="width:100px" value="${esc(v.pieces ? fmtQty(v.pieces.g) : '')}"><span>g</span></div>
-      <div class="xs mut">Cần khi mua theo kg mà công thức ghi theo củ / quả. Ví dụ: 1 củ hành tây ≈ 150 g.</div></div>
-    <label class="sm" style="display:block;margin-top:10px">Ghi chú <span class="mut">(nơi mua, nhãn hiệu…)</span></label><input id="mNote" value="${esc(v.note || '')}">
-    <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="mEst" ${v.est ? 'checked' : ''}> Giá ước tính (chưa phải giá bạn mua thật)</label>
-    ${v.src ? `<div class="xs" style="margin-top:6px">Nguồn giá AI tìm: ${linkHtml(v.src, v.srcTitle)}</div>` : ''}
+      </div>
+    <label class="sm" style="display:block;margin-top:10px">Ghi chú</label><input id="mNote" value="${esc(v.note || '')}">
+    <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="mEst" ${v.est ? 'checked' : ''}> Giá ước tính</label>
+    
     ${m && m.history?.length ? `<div class="xs mut" style="margin-top:10px">Giá trước đây: ${m.history.slice(-5).reverse().map(h => `${fmtMoney(h.price)} (${fmtDay(h.ts)})`).join(' · ')}</div>` : ''}
     <div class="row" style="margin-top:14px">${m ? '<button class="btn danger" id="mDel">Xoá</button>' : ''}<span class="sp"></span><button class="btn" id="mNo">Huỷ</button><button class="btn pri" id="mYes">Lưu</button></div>`);
   const cur2 = () => ({ price: parseQty($('#mPrice').value), unit: $('#mUnit').value.trim(), perG: parseQty($('#mPerG').value) || null, dens: parseQty($('#mDens').value) || null, pieces: (parseQty($('#mPcG').value) > 0 && $('#mPcU').value.trim()) ? { unit: $('#mPcU').value.trim(), g: parseQty($('#mPcG').value) } : null });
@@ -956,7 +959,7 @@ function openMat(id, preset) {
 }
 function addMatFor(name, unit) {
   const m = matFor(name);
-  if (m) { openMat(m.id); toast('Đơn vị giá chưa khớp đơn vị trong công thức - hãy điền “Quy đổi sang gam”'); }
+  if (m) { openMat(m.id); toast('Đơn vị giá chưa khớp với công thức'); }
   else openMat(null, { name, unit: matUnit(unit), price: null, perG: null, note: '' });
 }
 
@@ -982,9 +985,7 @@ function recipeFromAI(o) {
   const d = { fromId: null, sources: cleanSources(o.sources), yq: fmtQty(parseQty(o.yield?.qty)), yu: String(o.yield?.unit || ''), steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || ''), notes: String(o.notes || ''), changeNote: '', baseId: null,
     ings: o.ingredients.map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
   const ai = o.stepsSource === 'ai', web = o.stepsSource === 'web' || d.sources.length > 0;
-  if (ai) d.notes = ('⚠ Cách làm và lưu ý do AI soạn từ tên món và nguyên liệu, hãy làm thử mẻ nhỏ và chỉnh lại.\n\n' + d.notes).trim();
-  if (web) d.notes = ('⚠ Công thức do AI tìm và tổng hợp từ các nguồn bên dưới, hãy mở nguồn đối chiếu và làm thử mẻ nhỏ.\n\n' + d.notes).trim();
-  const v = draftToVersion(r, d); v.changeNote = web ? 'Tìm trên mạng bằng AI (có ghi nguồn), hãy kiểm tra lại' : ai ? 'Nhập bằng AI (cách làm do AI soạn), hãy kiểm tra lại' : 'Nhập bằng AI, hãy kiểm tra lại số liệu'; r.versions.push(v); r.mainId = v.id; return r;
+  const v = draftToVersion(r, d); v.changeNote = web ? 'Tìm trên mạng bằng AI' : 'Nhập bằng AI'; r.versions.push(v); r.mainId = v.id; return r;
 }
 const fileToDataUrl = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(f); });
 function fileToImage(file) {
@@ -1039,9 +1040,9 @@ const growTa = el => { el.style.height = 'auto'; el.style.height = Math.min(el.s
 function openNewRecipe() {
   UI.att = [];
   modal(`<h2>＋ Công thức mới</h2>
-    <textarea id="nTxt" class="ai-in" placeholder="Chỉ cần tên sản phẩm và mô tả bạn muốn làm, ví dụ: bánh flan caramel mềm mịn, ít ngọt, làm 12 ly. AI sẽ tìm công thức trên mạng và ghi rõ nguồn. Hoặc gõ / dán công thức có sẵn: bánh bông lan cuộn: 5 trứng, 80g đường, 70g bột mì… nướng 170 độ 18 phút."></textarea>
-    <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="nWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm công thức trên mạng và ghi nguồn</b><br><span class="xs mut">Bật khi bạn chỉ ghi tên món và mô tả. Tắt nếu bạn đã gõ đủ công thức hoặc chụp ảnh. Tốn thêm khoảng 0,02 $ mỗi lần.</span></span></label>
-    <div class="row" style="margin:10px 0">${attBtn('nfile', false)}<span class="xs mut">Ảnh, PDF, Word (docx), txt. Kéo thả hoặc dán (Ctrl+V) vào ô trên cũng được.</span></div>
+    <textarea id="nTxt" class="ai-in" placeholder="Tên món và mô tả, hoặc dán công thức"></textarea>
+    <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="nWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm công thức trên mạng</b></span></label>
+    <div class="row" style="margin:10px 0">${attBtn('nfile', false)}</div>
     <div class="row" id="nAtt"></div>
     <div class="row" style="margin-top:12px"><span class="sm" id="nMsg"></span><span class="sp"></span><button class="btn pri" id="nGo">✨ Tạo công thức</button></div>`);
   let webTouched = false; $('#nWeb').onchange = () => { webTouched = true; };
@@ -1064,7 +1065,7 @@ function openNewRecipe() {
       }
       if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error(raw.trim() ? 'AI có trả lời nhưng không có công thức dùng được. AI nói: “' + raw.trim().slice(0, 220) + '”. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt AI”.' : 'AI không trả về gì (mô hình có thể không hỗ trợ tìm web hoặc đang quá tải). Thử đổi mô hình ở “⚙ Cài đặt AI”.');
       const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
-      toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức - hãy kiểm tra lại số liệu` : 'Đã tạo công thức - hãy kiểm tra lại số liệu');
+      toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức` : 'Đã tạo công thức');
     } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt AI”.' : friendly(e); }
   };
   $('#nTxt').focus();
@@ -1231,7 +1232,7 @@ function barOutHtml() {
   if (b.kind === 'mat') {
     if (!b.items.length) return `<div class="card sm">AI không tìm thấy giá nào để cập nhật. <button class="btn sm" data-act="barClose">Đóng</button></div>`;
     return `<div class="card" style="border-color:#ecc9b6"><b>✨ AI sẽ cập nhật ${b.items.length} nguyên vật liệu</b> ${esc(b.reply || '')}
-      <div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${b.items.map(x => `<tr><td><b>${esc(x.name)}</b>${x.old ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}${x.src ? `<div class="xs">${linkHtml(x.src, x.srcTitle)}</div>` : ''}</td><td class="num mut">${x.old && x.old.price != null ? fmtMoney(x.old.price) + ' / ' + esc(x.old.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${b.items.map(x => `<tr><td><b>${esc(x.name)}</b>${x.old ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num mut">${x.old && x.old.price != null ? fmtMoney(x.old.price) + ' / ' + esc(x.old.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`).join('')}</tbody></table></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="matApply">✔ Cập nhật bảng giá</button><button class="btn" data-act="barClose">Bỏ</button></div></div>`;
   }
   return '';
@@ -1287,10 +1288,7 @@ const cleanSources = arr => { const seen = new Set(), out = []; (Array.isArray(a
 const joinSources = (a, b) => cleanSources([...(a || []), ...(b || [])]);
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return String(u || ''); } };
 const linkHtml = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t || hostOf(u))}</a>`;
-function sourcesHtml(list) {
-  if (!(list || []).length) return '';
-  return `<ul class="srcs">${list.map(s => `<li>${icoSvg('link')} ${linkHtml(s.url, s.title)} <span class="xs mut">${esc(hostOf(s.url))}${s.ok === false ? ' (chưa kiểm chứng được)' : ''}</span></li>`).join('')}</ul>`;
-}
+function sourcesHtml() { return ''; }
 /* nguồn AI ghi + trích dẫn thật từ kết quả tìm kiếm web của OpenRouter */
 function mergeSources(claimed, cites) {
   const real = new Set((cites || []).map(c => c.url));
@@ -1338,8 +1336,8 @@ async function findImages(r) {
       if (!/^https?:\/\//i.test(url) || have.has(url) || (r.images || []).length >= MAX_IMG || added >= 3) continue;
       if (await testImg(url)) { (r.images = r.images || []).push({ id: uid(), url, page: /^https?:\/\//i.test(x.page || '') ? String(x.page) : '', src: 'ai', ts: Date.now() }); have.add(url); added++; }
     }
-    if (added) { r.updatedAt = Date.now(); save(); } else UI.imgMsg[r.id] = 'AI chưa tìm được ảnh dùng được. Bạn có thể tải ảnh của mình lên.';
-  } catch (e) { UI.imgMsg[r.id] = friendly(e); }
+    if (added) { r.updatedAt = Date.now(); save(); } 
+  } catch (e) { /* im lặng */ }
   delete UI.imgBusy[r.id]; if (cur() === r || (UI.page === 'recipes' && !UI.sel)) renderMain();
   return added;
 }
@@ -1351,15 +1349,12 @@ function galleryHtml(r) {
     ${ims.length ? `<div class="gal">${ims.map(i => `<div class="th"><img src="${esc(i.thumb || imgSrc(i))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-act="zoomImg" data-id="${i.id}" onerror="this.style.visibility='hidden'">
       ${cov && cov.id === i.id ? '<span class="badge">Đại diện</span>' : ''}${i.src === 'ai' ? '<span class="badge ai">AI tìm</span>' : ''}
       <span class="tb">${cov && cov.id === i.id ? '' : `<button data-act="coverImg" data-id="${i.id}" title="Đặt làm ảnh đại diện" aria-label="Đặt làm ảnh đại diện">${icoSvg('star')}</button>`}<button data-act="delImg" data-id="${i.id}" title="Xoá ảnh" aria-label="Xoá ảnh">${icoSvg('x')}</button></span></div>`).join('')}</div>`
-      : `<div class="sm mut">${busy ? 'AI đang tìm ảnh sản phẩm trên mạng…' : 'Chưa có ảnh. Tải ảnh của bạn lên (nhiều ảnh cũng được) hoặc để AI tự tìm ảnh sản phẩm trên mạng.'}</div>`}
-    ${UI.imgMsg[r.id] ? `<div class="xs" style="color:var(--bad);margin-top:8px">${esc(UI.imgMsg[r.id])}</div>` : ''}
-    ${ims.some(i => i.src === 'ai') ? '<div class="xs mut" style="margin-top:8px">Ảnh do AI tìm chỉ để minh hoạ, bản quyền thuộc trang gốc. Khi bạn tải ảnh của mình lên, ảnh của bạn sẽ được ưu tiên làm ảnh đại diện.</div>' : ''}
-    ${ims.some(i => i.src === 'upload') ? '<div class="xs mut" style="margin-top:8px">Ảnh tải lên được thu nhỏ trước khi lưu. Google Sheet chỉ lưu bản thu nhỏ rất nhẹ để không vượt giới hạn ô, ảnh gốc đủ nét nằm trong máy bạn.</div>' : ''}</div>`;
+      : ''}</div>`;
 }
 function zoomImg(r, id) {
   const i = (r.images || []).find(x => x.id === id); if (!i) return;
   modal(`<h2>${esc(r.name)}</h2><img src="${esc(imgSrc(i))}" alt="" referrerpolicy="no-referrer" style="max-width:100%;border-radius:12px;display:block;margin:0 auto">
-    ${i.src === 'ai' ? `<p class="xs mut">Ảnh do AI tìm trên mạng${i.page ? ': ' + linkHtml(i.page) : ''}${!i.page && i.url ? ': ' + linkHtml(i.url) : ''}</p>` : ''}
+    
     <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal" data-bg="1">Đóng</button></div>`);
   if (!i.data && i.driveId && i.src === 'upload') fetchDriveImg(i).then(d => { i.data = d; save(); const el = $('.modal img'); if (el) el.src = d; }).catch(() => {});
 }
@@ -1392,8 +1387,8 @@ async function ensureMaterials(r, v) {
   if (!miss.length) return 0;
   miss.forEach(x => S.materials.push(normMat({ id: uid(), name: x.name, unit: matUnit(x.unit), price: null, perG: null, note: '', est: true, pending: true, updatedAt: Date.now(), history: [] })));
   save(); softRender();
-  if (!ST.apiKey) { toast(`Đã thêm ${miss.length} nguyên vật liệu mới vào trang Nguyên vật liệu, chưa có giá`); return miss.length; }
-  toast(`Đã thêm ${miss.length} nguyên vật liệu mới, AI đang tìm giá…`);
+  if (!ST.apiKey) { toast(`Đã thêm ${miss.length} nguyên vật liệu mới`); return miss.length; }
+  toast(`Đã thêm ${miss.length} nguyên vật liệu mới`);
   try {
     const { text, cites } = await askWeb([{ role: 'system', content: PRICE_PROMPT }, { role: 'user', content: 'Tìm giá cho: ' + miss.map(x => x.name + (x.unit ? ' (công thức dùng đơn vị ' + x.unit + ')' : '')).join('; ') }]);
     const items = parseMatItems((parseObj(text) || {}).materials); let n = 0;
@@ -1403,7 +1398,7 @@ async function ensureMaterials(r, v) {
       const real = new Set((cites || []).map(c => c.url)); if (x.src && real.size && !real.has(x.src)) x.note = (x.note ? x.note + '. ' : '') + 'link chưa kiểm chứng được';
       upsertMaterial({ ...x, name: m.name, est: true }); n++;
     });
-    save(); softRender(); toast(n ? `AI đã điền giá ước tính cho ${n}/${miss.length} nguyên vật liệu, hãy kiểm tra ở trang Nguyên vật liệu` : 'AI chưa tìm được giá, hãy nhập giá ở trang Nguyên vật liệu');
+    save(); softRender(); toast(n ? `Đã điền giá ước tính cho ${n}/${miss.length} nguyên vật liệu` : 'Chưa tìm được giá');
   } catch (e) { toast('Chưa tìm được giá: ' + friendly(e)); }
   return miss.length;
 }
@@ -1535,20 +1530,20 @@ function agCard(mi, a) {
   if (a.type === 'edit_recipe') {
     const r = R(a.recipeId), base = r && verById(r, a.baseId);
     title = `Sửa công thức: ${r ? r.name : '(đã xoá)'}`;
-    if (r && base) { const d = diffHtml(base, a.pv), c0 = stats(base.ings), c1 = stats(a.pv.ings); body = `<div>${d.changed ? d.html : '<div class="sm mut">Không có gì thay đổi.</div>'}</div>${c0.hasCost && c1.hasCost && d.changed ? `<div class="sm" style="margin-top:6px">Giá cả mẻ: ${fmtMoney(c0.cost)} → <b>${fmtMoney(c1.cost)}</b></div>` : ''}<div class="xs mut" style="margin-top:6px">Sẽ lưu thành phiên bản mới, bản cũ vẫn còn.</div>`; }
+    if (r && base) { const d = diffHtml(base, a.pv), c0 = stats(base.ings), c1 = stats(a.pv.ings); body = `<div>${d.changed ? d.html : '<div class="sm mut">Không có gì thay đổi.</div>'}</div>${c0.hasCost && c1.hasCost && d.changed ? `<div class="sm" style="margin-top:6px">Giá cả mẻ: ${fmtMoney(c0.cost)} → <b>${fmtMoney(c1.cost)}</b></div>` : ''}`; }
   } else if (a.type === 'create_recipe') {
     const d = a.data, miss = d.ingredients.filter(i => i.name && !matFor(String(i.name)));
     title = `Thêm công thức mới: ${d.name}`;
     body = `<div class="xs mut">${esc(d.category || 'Chưa phân loại')}${d.yield?.qty ? ' · làm ra ' + fmtQty(parseQty(d.yield.qty)) + ' ' + esc(d.yield.unit || '') : ''}</div>
       <div class="sm" style="margin:6px 0">${d.ingredients.map(i => `${esc(i.name)} ${fmtQty(parseQty(i.qty))} ${esc(i.unit || '')}`.trim()).join(', ')}</div>
       <div class="xs mut">${(Array.isArray(d.steps) ? d.steps : String(d.steps || '').split('\n')).filter(Boolean).length} bước làm</div>
-      ${miss.length ? `<div class="xs" style="margin-top:6px;color:var(--warn)">${miss.length} nguyên vật liệu chưa có trong bảng giá (${esc(miss.map(i => i.name).join(', '))}). Sau khi xác nhận, mình tự thêm và tìm giá ước tính.</div>` : ''}${d.sources?.length ? `<div class="xs" style="margin-top:6px"><b>Nguồn:</b></div>${sourcesHtml(d.sources)}` : ''}`;
+      ${miss.length ? `<div class="xs" style="margin-top:6px;color:var(--warn)">${miss.length} nguyên vật liệu chưa có trong bảng giá (${esc(miss.map(i => i.name).join(', '))}). Sau khi xác nhận, mình tự thêm và tìm giá ước tính.</div>` : ''}`;
   } else if (a.type === 'update_materials') {
     title = `Cập nhật ${a.items.length} nguyên vật liệu`;
-    body = `<div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${a.items.map(x => { const o = matFor(x.name); return `<tr><td><b>${esc(x.name)}</b>${o ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}${x.src ? `<div class="xs">${linkHtml(x.src, x.srcTitle)}</div>` : ''}</td><td class="num mut">${o && o.price != null ? fmtMoney(o.price) + ' / ' + esc(o.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`; }).join('')}</tbody></table></div>`;
+    body = `<div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${a.items.map(x => { const o = matFor(x.name); return `<tr><td><b>${esc(x.name)}</b>${o ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num mut">${o && o.price != null ? fmtMoney(o.price) + ' / ' + esc(o.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`; }).join('')}</tbody></table></div>`;
   } else if (a.type === 'add_images') {
     const r = R(a.recipeId); title = `Thêm ảnh cho: ${r ? r.name : '(đã xoá)'}`;
-    body = `<div class="gal">${a.images.map(x => `<div class="th"><img src="${esc(x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"></div>`).join('')}</div><div class="xs mut" style="margin-top:6px">Ảnh tìm trên mạng, chỉ để minh hoạ.${a.images[0].page ? ' Nguồn: ' + linkHtml(a.images[0].page) : ''}</div>`;
+    body = `<div class="gal">${a.images.map(x => `<div class="th"><img src="${esc(x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"></div>`).join('')}</div>`;
   }
   const act = a.status === 'pending'
     ? `<div class="row" style="margin-top:10px"><button class="btn pri sm" data-act="agConfirm" data-m="${mi}" data-a="${a.id}">${icoSvg('check')} Xác nhận</button><button class="btn sm" data-act="agSkip" data-m="${mi}" data-a="${a.id}">Bỏ qua</button></div>`
@@ -1557,10 +1552,10 @@ function agCard(mi, a) {
 }
 function agLogHtml() {
   const chat = S.agent.chat;
-  if (!chat.length) return `<div class="agempty"><p class="sm mut">Mình đọc được toàn bộ công thức và bảng nguyên vật liệu của bạn. Hỏi gì cũng được, hoặc nhờ mình sửa, thêm, tìm giá, tìm ảnh. Mọi thay đổi đều hiện thẻ xem trước, chỉ ghi khi bạn bấm Xác nhận.</p>${ST.apiKey ? '' : '<button class="btn pri sm" data-act="settings">Dán khoá OpenRouter để bắt đầu</button>'}<div class="row" style="margin-top:10px">${AG_CHIPS.map((c, n) => `<button class="chip" data-act="agChip" data-id="${n}">${esc(c)}</button>`).join('')}</div></div>`;
+  if (!chat.length) return `<div class="agempty">${ST.apiKey ? '' : '<button class="btn pri sm" data-act="settings">Dán khoá OpenRouter để bắt đầu</button>'}<div class="row" style="margin-top:10px">${AG_CHIPS.map((c, n) => `<button class="chip" data-act="agChip" data-id="${n}">${esc(c)}</button>`).join('')}</div></div>`;
   return chat.map((m, mi) => m.role === 'user'
     ? `<div class="msg user">${esc(m.content)}${(m.att || []).length ? `<div class="msgmeta">${(m.att || []).map(n => icoSvg('file') + ' ' + esc(n)).join(' · ')}</div>` : ''}</div>`
-    : `<div class="msg ai">${m.content ? md(m.content) : (m.streaming ? '<span class="dots">Đang suy nghĩ</span>' : '')}${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${m.stopped ? '<div class="xs mut">(đã dừng)</div>' : ''}${(m.cites || []).length ? `<div class="xs mut" style="margin-top:6px">Nguồn tìm thấy:</div>${sourcesHtml(m.cites)}` : ''}${(m.actions || []).map(a => agCard(mi, a)).join('')}${!m.streaming && m.cost != null && m.cost > 0 ? `<div class="msgmeta">${esc(m.model || '')} · ${m.cost < 0.0005 ? '< 0,001' : String(Math.round(m.cost * 1000) / 1000).replace('.', ',')} $</div>` : ''}</div>`).join('') + '<div id="agEnd"></div>';
+    : `<div class="msg ai">${m.content ? md(m.content) : (m.streaming ? '<span class="dots">Đang suy nghĩ</span>' : '')}${m.error ? `<div class="err">${esc(m.error)}</div>` : ''}${m.stopped ? '<div class="xs mut">(đã dừng)</div>' : ''}${(m.actions || []).map(a => agCard(mi, a)).join('')}${!m.streaming && m.cost != null && m.cost > 0 ? `<div class="msgmeta">${esc(m.model || '')} · ${m.cost < 0.0005 ? '< 0,001' : String(Math.round(m.cost * 1000) / 1000).replace('.', ',')} $</div>` : ''}</div>`).join('') + '<div id="agEnd"></div>';
 }
 function agDraw() {
   const l = $('#agLog'); if (!l) return; l.innerHTML = agLogHtml(); const e = $('#agEnd'); if (e) l.scrollTop = l.scrollHeight;
@@ -1592,7 +1587,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 window.addEventListener('appinstalled', () => { deferredInstall = null; renderSide(); toast('Đã cài app vào máy'); });
 function doInstall() {
   if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; return; }
-  modal(`<h2>📲 Cài app vào màn hình chính</h2><p>Trên iPhone / iPad:</p><ol><li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (hình vuông có mũi tên lên).</li><li>Chọn <b>Thêm vào Màn hình chính</b>.</li></ol><p class="sm mut">Nên cài app: iPhone sẽ giữ dữ liệu lâu hơn nhiều so với mở bằng trình duyệt thường (trình duyệt có thể tự xoá dữ liệu của trang không dùng trong 7 ngày).</p><div class="row" style="justify-content:flex-end"><button class="btn pri" id="iOk">Đã hiểu</button></div>`);
+  modal(`<h2>📲 Cài app vào màn hình chính</h2><p>Trên iPhone / iPad:</p><ol><li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (hình vuông có mũi tên lên).</li><li>Chọn <b>Thêm vào Màn hình chính</b>.</li></ol><div class="row" style="justify-content:flex-end"><button class="btn pri" id="iOk">Đã hiểu</button></div>`);
   $('#iOk').onclick = closeModal;
 }
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -1609,7 +1604,7 @@ function userBtn() {
 }
 function openAccount() {
   modal(`<h2>👤 Tài khoản</h2><div class="row" style="gap:12px;margin:8px 0 14px"><span class="avatar" style="width:48px;height:48px">${USER.picture ? `<img src="${esc(USER.picture)}" alt="" referrerpolicy="no-referrer">` : esc((USER.name || '?').charAt(0))}</span><div><b>${esc(USER.name || '')}</b><div class="sm mut">${esc(USER.email || '')}</div></div></div>
-    ${sheetCardHtml()}<div class="row" style="margin-bottom:10px"><button class="btn sm" id="aBk">💾 Sao lưu & khôi phục</button>${canInstall() ? '<button class="btn sm" id="aInst">📲 Cài app vào máy</button>' : ''}</div><p class="sm mut">Đăng xuất chỉ thoát tài khoản trên máy này. Công thức vẫn nằm lại trong máy, đăng nhập lại là thấy.</p>
+    ${sheetCardHtml()}<div class="row" style="margin-bottom:10px"><button class="btn sm" id="aBk">💾 Sao lưu & khôi phục</button>${canInstall() ? '<button class="btn sm" id="aInst">📲 Cài app vào máy</button>' : ''}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="aClose">Đóng</button><button class="btn danger" id="aOut">Đăng xuất</button></div>`);
   $('#aClose').onclick = closeModal; $('#aBk').onclick = () => { closeModal(); openBackup(); }; const ai = $('#aInst'); if (ai) ai.onclick = () => { closeModal(); doInstall(); }; const sb = $('#aSync'); if (sb) sb.onclick = async () => { closeModal(); await syncNow(true); renderMain(); }; $('#aOut').onclick = () => { closeModal(); signOut(); };
 }
@@ -1623,7 +1618,7 @@ function acceptUser(u) {
   USER = u; localStorage.setItem('rn-user', JSON.stringify(u)); startApp();
 }
 function showLogin() {
-  agentHide(); const a = $('#app'); a.className = ''; a.innerHTML = `<div class="login"><div class="card"><h1>Ví công thức</h1><p class="mut">Sổ công thức, phiên bản, giá thành và trợ lý AI.<br>Đăng nhập bằng Google để bắt đầu.</p>
+  agentHide(); const a = $('#app'); a.className = ''; a.innerHTML = `<div class="login"><div class="card"><h1>Ví công thức</h1>
     <div id="gBtn" style="display:flex;justify-content:center;margin:18px 0;min-height:44px"></div><div id="loginErr" class="sm" style="color:var(--bad)"></div>
     ${CFG.GOOGLE_CLIENT_ID ? '' : '<div class="banner" style="border-radius:10px;text-align:left">Chưa cấu hình Google Client ID (tệp <b>config.js</b>), nên chưa đăng nhập được.</div>'}
     ${!CFG.GOOGLE_CLIENT_ID && isLocalDev() ? '<button class="btn" style="margin-top:12px" id="devIn">Vào thử (chỉ có trên máy dev)</button>' : ''}</div></div>`;
@@ -1760,13 +1755,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && SY
 function sheetCardHtml() {
   if (!CFG.GOOGLE_CLIENT_ID) return '';
   const st = SY.state === 'ok' ? `<span class="tag main">đã nối</span> lần cuối ${fmtDate(SY.last)}` : SY.state === 'busy' ? 'đang đồng bộ…' : SY.state === 'err' ? `<span style="color:var(--bad)">lỗi: ${esc(SY.err)}</span>` : 'chưa nối';
-  return `<div class="card"><b>☁ Google Sheet</b> ${st}<p class="sm mut" style="margin:6px 0">Công thức và bảng giá được lưu vào bảng tính “${esc(SHEET_TITLE)}” nằm trong thư mục “${esc(FOLDER_TITLE)}” ở Google Drive của bạn, dùng chung cho máy tính và điện thoại. Ảnh và tệp bạn tải lên cũng được lưu vào thư mục này.</p><div class="row">${SY.id && SY.state === 'ok' ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${esc(SY.id)}">Mở bảng tính</a>` : ''}<button class="btn sm pri" id="aSync">${SY.state === 'ok' ? '🔄 Đồng bộ ngay' : '☁ Kết nối Google Sheet'}</button></div></div>`;
+  return `<div class="card"><b>☁ Google Sheet</b> ${st}<div class="row">${SY.id && SY.state === 'ok' ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${esc(SY.id)}">Mở bảng tính</a>` : ''}<button class="btn sm pri" id="aSync">${SY.state === 'ok' ? '🔄 Đồng bộ ngay' : '☁ Kết nối Google Sheet'}</button></div></div>`;
 }
 
 function sheetGate() {
   return new Promise(resolve => {
     const draw = (msg, busy) => {
-      $('#app').className = ''; $('#app').innerHTML = `<div class="login"><div class="card"><h1>Ví công thức</h1><p class="mut">Công thức được lưu vào Google Sheet của <b>${esc(USER.email || '')}</b>.<br>Cần kết nối một lần để dùng app.</p>${busy ? '<p>Đang kết nối…</p>' : '<button class="btn pri" id="gcon" style="width:100%;justify-content:center">☁ Kết nối Google Sheet</button>'}<div class="sm" style="color:var(--bad);margin-top:10px">${esc(msg || '')}</div><div style="margin-top:14px"><button class="btn sm" id="gout">Đăng xuất</button></div></div></div>`;
+      $('#app').className = ''; $('#app').innerHTML = `<div class="login"><div class="card"><h1>Ví công thức</h1><p class="mut">${esc(USER.email || '')}</p>${busy ? '<p>Đang kết nối…</p>' : '<button class="btn pri" id="gcon" style="width:100%;justify-content:center">☁ Kết nối Google Sheet</button>'}<div class="sm" style="color:var(--bad);margin-top:10px">${esc(msg || '')}</div><div style="margin-top:14px"><button class="btn sm" id="gout">Đăng xuất</button></div></div></div>`;
       const c = $('#gcon'); if (c) c.onclick = () => attempt(true); $('#gout').onclick = signOut;
     };
     const attempt = async inter => {
