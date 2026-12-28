@@ -351,6 +351,7 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 .cmeta{margin-bottom:8px;align-items:center}.scl{display:flex;gap:4px}.scl .btn{min-width:36px;padding:0 6px}
 @media (max-width:820px){.actions .btn{white-space:nowrap}.head{padding-top:calc(8px + env(safe-area-inset-top))}.ttl h2{font-size:18px}.body{padding-top:10px}.actions .btn.ico{flex:none;width:42px}}
 @media (max-width:820px){.grid th,.grid td{padding:6px 4px;font-size:12.5px}.grid td:first-child{min-width:84px}.grid .tag{font-size:10px;padding:1px 5px;display:block;width:fit-content;margin-top:2px}.grid th{white-space:normal;line-height:1.2}}
+.mm{display:flex;flex-direction:column;gap:8px}.mm .btn{justify-content:flex-start;min-height:48px}
 </style>
 </head>
 <body>
@@ -572,7 +573,7 @@ function renderMain() {
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
   const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi AI']];
   m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <span class="row"><button class="btn sm ico" data-act="fav" aria-label="Yêu thích" title="Yêu thích">${r.fav ? '★' : '☆'}</button><button class="btn sm ico" data-act="archiveRecipe" aria-label="Lưu trữ" title="${r.archived ? 'Khôi phục' : 'Lưu trữ'}">${r.archived ? '↩' : '📦'}</button>${r.archived ? '<button class="btn sm ico danger" data-act="delRecipe" aria-label="Xoá hẳn" title="Xoá hẳn">🗑</button>' : ''}</span></div>
+      <span class="row">${UI.tab === 'view' && !UI.editing && v ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa bằng AI" title="Sửa bằng AI">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
       <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}"><span class="ti">${ic}</span>${l}</button>`).join('')}</div></div>
     <div class="body" id="body">${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
   m.scrollTop = sc;
@@ -586,9 +587,7 @@ function table(rows, opts = {}) {
 function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const st = stats(v.ings, UI.scale, v.baseId), yq = v.yield?.qty;
-  return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Bạn có một bản đang sửa dở, chưa lưu.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `<div class="actions"><button class="btn sm pri" data-act="barOpen" data-id="edit">✨ Sửa AI</button><button class="btn sm" data-act="analyze">Phân tích</button><button class="btn sm" data-act="edit">✏ Sửa tay</button>
-      <label class="btn sm ico" title="Thêm ảnh" aria-label="Thêm ảnh"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')}</label><button class="btn sm ico" data-act="findImg" title="AI tìm ảnh" aria-label="AI tìm ảnh" ${UI.imgBusy[r.id] ? 'disabled' : ''}>${icoSvg('globe')}</button></div>
-    ${galleryHtml(r)}
+  return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Bạn có một bản đang sửa dở, chưa lưu.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `${galleryHtml(r)}
     <div class="card"><div class="row sm mut cmeta"><span class="sp">${yq ? `<b>${fmtQty(yq * UI.scale)} ${esc(v.yield.unit)}</b> · ` : ''}${fmtDay(v.createdAt)}</span><span class="scl">${[[0.5, '½'], [1, '×1'], [2, '×2'], [3, '×3']].map(([k, l]) => `<button class="btn sm ${UI.scale === k ? 'pri' : ''}" data-act="scale" data-id="${k}">${l}</button>`).join('')}</span></div>
       ${table(st.rows, { showCost: st.hasCost, hasBase: !!v.baseId })}
       ${missingHtml(st)}
@@ -1166,6 +1165,9 @@ const ACT = {
   swap: () => { [UI.cmpA, UI.cmpB] = [UI.cmpB, UI.cmpA]; renderMain(); },
   aiCompare: () => { const r = cur(), A = verById(r, UI.cmpA), B = verById(r, UI.cmpB); sendAI(`So sánh phiên bản v${A.no} và v${B.no} của công thức này: những thay đổi nào quan trọng nhất, ảnh hưởng gì đến kết cấu/hương vị/chi phí, và bản nào đáng dùng hơn? Giải thích đơn giản.`, `=== HAI PHIÊN BẢN CẦN SO SÁNH ===\n${versionText(r, A)}\n\n${versionText(r, B)}`); },
   analyze: () => sendAI(QUICK[0][1]),
+  moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v;
+    modal(`<div class="mm">${view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button><label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : ''}<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}</div>`); },
+  mmDo: d => { closeModal(); ACT[d.id] && ACT[d.id]({}); },
   quick: d => sendAI(QUICK[+d.id][1]),
   send: () => { if (UI.busy) return UI.abort?.abort(); const t = $('#chatIn'); const v = t.value.trim(); if (!v) return; t.value = ''; t.style.height = ''; sendAI(v); },
   clearChat: async () => { if (await confirmBox('Xoá hội thoại?', 'Toàn bộ câu hỏi/đáp với AI của công thức này sẽ bị xoá (các ghi chú đã ghim vẫn giữ).', 'Xoá', true)) { cur().chat = []; save(); renderMain(); } },
@@ -1194,7 +1196,7 @@ document.addEventListener('change', e => {
   if (t.dataset.base && r?.draft) { r.draft.baseId = t.dataset.base; updateEdTotals(); save(); }
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
   if (t.dataset.f === 'allVers') UI.allVers = t.checked;
-  if (t.dataset.f === 'recimg' && r) { addRecipeImages(r, [...t.files]); t.value = ''; }
+  if (t.dataset.f === 'recimg' && r) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
   if (t.dataset.f === 'nfile') { addFiles([...t.files], UI.att, drawAtt); t.value = ''; }
   if (t.dataset.f === 'agimg') { addFiles([...t.files], UI.ag.att, drawAgAtt); t.value = ''; }
   if (t.dataset.f === 'barimg') { addFiles([...t.files], UI.barAtt, drawBarAtt); t.value = ''; }
