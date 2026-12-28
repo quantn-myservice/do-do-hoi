@@ -1056,7 +1056,13 @@ function openNewRecipe() {
       const web = $('#nWeb').checked, sys = EXTRACT_PROMPT + (web ? EXTRACT_WEB : '');
       if (web) msg.textContent = 'AI đang tìm công thức trên mạng… (có thể mất 20 đến 60 giây)';
       const { text, cites } = await askOnce([{ role: 'system', content: sys }, { role: 'user', content: parts }], web ? forceWeb(extra) : extra);
-      const list = extractRecipes(text); if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error('AI không tìm thấy công thức nào. Thử gõ rõ hơn, chụp ảnh nét hơn, hoặc đổi mô hình ở “⚙ Cài đặt AI”.');
+      let list = extractRecipes(text), cites2 = cites, raw = text;
+      if (!list.length && text.trim()) { /* AI trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
+        msg.textContent = 'AI trả lời chưa đúng dạng, đang sắp xếp lại…';
+        const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên số liệu, giữ trường sources nếu có). Chỉ trả JSON.' }]);
+        list = extractRecipes(fix.text); raw = text;
+      }
+      if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error(raw.trim() ? 'AI có trả lời nhưng không có công thức dùng được. AI nói: “' + raw.trim().slice(0, 220) + '”. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt AI”.' : 'AI không trả về gì (mô hình có thể không hỗ trợ tìm web hoặc đang quá tải). Thử đổi mô hình ở “⚙ Cài đặt AI”.');
       const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
       toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức - hãy kiểm tra lại số liệu` : 'Đã tạo công thức - hãy kiểm tra lại số liệu');
     } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt AI”.' : friendly(e); }
