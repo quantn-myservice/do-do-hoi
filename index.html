@@ -352,6 +352,8 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 @media (max-width:820px){.actions .btn{white-space:nowrap}.head{padding-top:calc(8px + env(safe-area-inset-top))}.ttl h2{font-size:18px}.body{padding-top:10px}.actions .btn.ico{flex:none;width:42px}}
 @media (max-width:820px){.grid th,.grid td{padding:6px 4px;font-size:12.5px}.grid td:first-child{min-width:84px}.grid .tag{font-size:10px;padding:1px 5px;display:block;width:fit-content;margin-top:2px}.grid th{white-space:normal;line-height:1.2}}
 .mm{display:flex;flex-direction:column;gap:8px}.mm .btn{justify-content:flex-start;min-height:48px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chips .chip{flex:none;white-space:nowrap}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.vnote{margin:2px 0;cursor:pointer}.vcard .row .btn.sm{padding:0 10px}
 </style>
 </head>
 <body>
@@ -632,10 +634,10 @@ function versHtml(r) {
   const hidden = r.versions.filter(v => v.archived).length;
   return list.map(v => {
     const st = stats(v.ings), idx = r.versions.indexOf(v), prev = [...r.versions].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0];
-    return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${v.id === r.mainId ? '<span class="tag main">Bản đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
-      <div class="sm" style="margin:4px 0">📝 ${esc(v.changeNote || '-')} <button class="btn sm" data-act="editNote" data-id="${v.id}" style="padding:1px 8px">sửa</button></div>
+    return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${v.id === r.mainId ? '<span class="tag main">Đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
+      <div class="sm vnote" data-act="editNote" data-id="${v.id}" title="Sửa ghi chú">${v.changeNote ? esc(v.changeNote) : '<span class="mut">Thêm ghi chú</span>'}</div>
       <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú AI' : ''}</div>
-      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">👁 Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">⚖ So với v${prev.no}</button>` : ''}${v.id !== r.mainId ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Dùng làm bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Tạo bản mới từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}">${v.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>` : ''}</div></div></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">So v${prev.no}</button>` : ''}${v.id !== r.mainId ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Sửa từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}" title="Lưu trữ / Khôi phục" aria-label="Lưu trữ / Khôi phục">${v.archived ? '↩' : '📦'}</button>` : ''}</div></div></div>`;
   }).join('') + (hidden ? `<button class="btn sm" data-act="toggleArch">${UI.showArch ? 'Ẩn' : 'Hiện'} ${hidden} bản đã lưu trữ</button>` : '');
 }
 function cmpHtml(r) {
@@ -759,8 +761,7 @@ function chatHtml(r) {
 }
 function aiHtml(r) {
   if (!ST.apiKey) return `<div class="card"><button class="btn pri" data-act="settings">⚙ Dán khoá OpenRouter</button></div>`;
-  return `<div class="row sm" style="margin-bottom:10px"><span class="mut">Mô hình: <b>${esc(ST.model)}</b></span><button class="btn sm" data-act="settings">đổi</button><span class="sp"></span><label class="sm"><input type="checkbox" data-f="allVers" ${UI.allVers ? 'checked' : ''}> Gửi kèm mọi phiên bản</label><button class="btn sm" data-act="clearChat">🗑 Xoá hội thoại</button></div>
-  <div class="row" style="margin-bottom:12px">${QUICK.map(([l], n) => `<button class="chip" data-act="quick" data-id="${n}">${l}</button>`).join('')}</div>
+  return `<div class="chips">${QUICK.map(([l], n) => `<button class="chip" data-act="quick" data-id="${n}">${l}</button>`).join('')}<label class="chip ${UI.allVers ? 'on' : ''}"><input type="checkbox" data-f="allVers" ${UI.allVers ? 'checked' : ''} hidden>Kèm mọi bản</label><button class="chip" data-act="clearChat" aria-label="Xoá hội thoại" title="Xoá hội thoại">🗑</button></div>
   <div class="chat" id="chatLog">${chatHtml(r)}</div>
   <div class="card chatbox"><textarea id="chatIn" class="ai-in" placeholder="Hỏi AI về công thức này"></textarea><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
 }
@@ -1195,7 +1196,7 @@ document.addEventListener('change', e => {
   const t = e.target, r = cur();
   if (t.dataset.base && r?.draft) { r.draft.baseId = t.dataset.base; updateEdTotals(); save(); }
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
-  if (t.dataset.f === 'allVers') UI.allVers = t.checked;
+  if (t.dataset.f === 'allVers') { UI.allVers = t.checked; t.closest('.chip').classList.toggle('on', t.checked); }
   if (t.dataset.f === 'recimg' && r) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
   if (t.dataset.f === 'nfile') { addFiles([...t.files], UI.att, drawAtt); t.value = ''; }
   if (t.dataset.f === 'agimg') { addFiles([...t.files], UI.ag.att, drawAgAtt); t.value = ''; }
