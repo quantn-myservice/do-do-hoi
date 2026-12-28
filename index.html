@@ -561,6 +561,7 @@ function bannerHtml() {
   const out = [];
   if (UI.saveErr) out.push(`<div class="banner" style="background:var(--bad2);color:var(--bad)">⚠ Trình duyệt không cho lưu dữ liệu. Hãy bấm <b>Sao lưu</b> để tải về ngay.<button class="btn sm" data-act="backup">Sao lưu</button></div>`);
   const hasAuto = UI.fileOK === true;
+  if (CFG.GOOGLE_CLIENT_ID && SY.state === 'need') out.push(`<div class="banner">☁ Cần nối lại Google Sheet để đồng bộ.<button class="btn sm pri" data-act="reconnect">Nối lại</button></div>`);
   if (CFG.GOOGLE_CLIENT_ID && SY.state === 'err') out.push(`<div class="banner" style="background:var(--bad2);color:var(--bad)">⚠ Chưa đồng bộ được với Google Sheet: ${esc(SY.err)}<button class="btn sm" data-act="gconnect">Thử lại</button></div>`);
   if (UI.fileOK === 'prompt') out.push(`<div class="banner">Tự động sao lưu đang tạm dừng - bấm để bật lại.<button class="btn sm" data-act="fileGrant">Bật lại</button></div>`);
   return out.join('');
@@ -1123,6 +1124,7 @@ const ACT = {
   barApply, matApply,
   barClose: () => { UI.bar = null; UI.barMode = null; closeModal(); },
   barOpen: d => openBar(d.id),
+  reconnect: () => syncNow(true),
   resumeEdit: () => { UI.editing = true; UI.tab = 'view'; renderMain(); },
   dropDraft: () => { const r = cur(); r.draft = null; UI.editing = false; save(); renderMain(); },
   sample: addSample,
@@ -1626,7 +1628,7 @@ function openAccount() {
 }
 function signOut() {
   try { google.accounts.id.disableAutoSelect(); } catch (e) {}
-  localStorage.removeItem('rn-user'); localStorage.removeItem('rn-sync'); localStorage.removeItem('rn-sheet-id'); localStorage.removeItem('rn-folder-id'); SY.folder = ''; SY.placed = false; SY.on = false; SY.id = ''; SY.state = 'idle'; gTok = null; USER = null; showLogin();
+  try { sessionStorage.removeItem('rn-tok'); } catch (e) {} localStorage.removeItem('rn-user'); localStorage.removeItem('rn-sync'); localStorage.removeItem('rn-sheet-id'); localStorage.removeItem('rn-folder-id'); SY.folder = ''; SY.placed = false; SY.on = false; SY.id = ''; SY.state = 'idle'; gTok = null; USER = null; showLogin();
 }
 function acceptUser(u) {
   const allow = (CFG.ALLOWED_EMAILS || []).map(x => x.toLowerCase());
@@ -1654,7 +1656,8 @@ function showLogin() {
 const SHEET_TITLE = 'Ví công thức - dữ liệu - recipebook.bube-shop.com', SHEET_PREFIX = 'Ví công thức - dữ liệu', FOLDER_TITLE = 'Ví công thức - recipebook.bube-shop.com', DRIVE = 'https://www.googleapis.com/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file', CHUNK = 40000;
 const SY = { on: localStorage.getItem('rn-sync') === '1', state: 'idle', last: 0, err: '', id: localStorage.getItem('rn-sheet-id') || '' };
 SY.folder = localStorage.getItem('rn-folder-id') || '';
-let gTok = null, gExp = 0, tokClient = null, syncT = null, syncBusy = false;
+let gTok = null, gExp = 0; try { const t = JSON.parse(sessionStorage.getItem('rn-tok') || 'null'); if (t && t.exp > Date.now() + 120000) { gTok = t.tok; gExp = t.exp; } } catch (e) {}
+let tokClient = null, syncT = null, syncBusy = false;
 const syncLabel = () => !CFG.GOOGLE_CLIENT_ID ? '' : SY.state === 'busy' ? ' · ☁ Đang đồng bộ…' : SY.state === 'ok' ? ' · ☁ Đã lưu Google Sheet' : SY.state === 'need' ? ' · ⚠ Chưa nối Google Sheet' : SY.state === 'err' ? ' · ⚠ Chưa đồng bộ được' : '';
 function loadGsi() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
@@ -1662,10 +1665,11 @@ function loadGsi() {
 }
 async function getToken(interactive) {
   if (gTok && Date.now() < gExp - 60000) return gTok;
+  if (!interactive) throw new Error('interaction_required');
   await loadGsi();
   return new Promise((res, rej) => {
     tokClient = tokClient || google.accounts.oauth2.initTokenClient({ client_id: CFG.GOOGLE_CLIENT_ID, scope: SCOPE, callback: () => {} });
-    tokClient.callback = r => { if (r.error) return rej(new Error(r.error)); gTok = r.access_token; gExp = Date.now() + (+r.expires_in || 3600) * 1000; res(gTok); };
+    tokClient.callback = r => { if (r.error) return rej(new Error(r.error)); gTok = r.access_token; gExp = Date.now() + (+r.expires_in || 3600) * 1000; try { sessionStorage.setItem('rn-tok', JSON.stringify({ tok: gTok, exp: gExp })); } catch (e) {} res(gTok); };
     tokClient.error_callback = e => rej(new Error(e?.type || 'popup'));
     tokClient.requestAccessToken({ prompt: interactive ? '' : 'none', login_hint: USER?.email });
   });
@@ -1765,6 +1769,7 @@ async function syncNow(interactive) {
     else { SY.state = 'err'; if (/has not been used|accessNotConfigured|disabled/i.test(SY.err)) SY.err = 'Chưa bật Google Sheets API và Google Drive API trong dự án Google Cloud.'; if (interactive) toast('Chưa đồng bộ được: ' + SY.err); }
   }
   syncBusy = false; setStatus(UI.stTxt); renderTop();
+  if ((SY.state === 'need' || SY.state === 'err') && $('#main') && !UI.editing && !(UI.bar && UI.bar.busy)) renderMain();
 }
 function syncSoon() { if (!SY.on || !CFG.GOOGLE_CLIENT_ID || SY.state === 'need') return; clearTimeout(syncT); syncT = setTimeout(() => syncNow(false), 4000); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && SY.on && USER && Date.now() - SY.last > 60000) syncNow(false); });
@@ -1841,7 +1846,8 @@ async function startApp() {
   try { const d = await store.get('db'); if (d) { S = Object.assign(S, d); S.recipes.forEach(r => (r.chat || []).forEach(m => { if (m.streaming) { m.streaming = false; if (!m.content) m.error = 'Bị gián đoạn, hãy hỏi lại.'; } })); } } catch (e) { UI.saveErr = true; }
   try { navigator.storage?.persist?.(); } catch (e) {}
   migrate();
-  await initFile(); if (CFG.GOOGLE_CLIENT_ID) await sheetGate(); render(); agentMount(); setStatus(S.recipes.length ? '✓ Đã lưu trong máy này' : '');
+  await initFile(); const firstTime = CFG.GOOGLE_CLIENT_ID && !(SY.on && SY.id); if (firstTime) await sheetGate(); render(); agentMount(); setStatus(S.recipes.length ? '✓ Đã lưu trong máy này' : '');
+  if (CFG.GOOGLE_CLIENT_ID && !firstTime) syncNow(false);
 }
 if (USER) startApp(); else showLogin();
 </script>
