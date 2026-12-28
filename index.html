@@ -354,6 +354,7 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 .mm{display:flex;flex-direction:column;gap:8px}.mm .btn{justify-content:flex-start;min-height:48px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chips .chip{flex:none;white-space:nowrap}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .vnote{margin:2px 0;cursor:pointer}.vcard .row .btn.sm{padding:0 10px}
+.cmeta{flex-wrap:nowrap}.cmeta .qin{width:84px;flex:none;min-height:36px;text-align:center;font-weight:600}
 </style>
 </head>
 <body>
@@ -574,7 +575,7 @@ function renderMain() {
   if (UI.page === 'materials') { m.innerHTML = bannerHtml() + matPageHtml(); m.scrollTop = sc; return; }
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
   const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi AI']];
-  m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
+  m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
       <span class="row">${UI.tab === 'view' && !UI.editing && v ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa bằng AI" title="Sửa bằng AI">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
       <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}"><span class="ti">${ic}</span>${l}</button>`).join('')}</div></div>
     <div class="body" id="body">${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
@@ -590,7 +591,7 @@ function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const st = stats(v.ings, UI.scale, v.baseId), yq = v.yield?.qty;
   return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Bạn có một bản đang sửa dở, chưa lưu.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `${galleryHtml(r)}
-    <div class="card"><div class="row sm mut cmeta"><span class="sp">${yq ? `<b>${fmtQty(yq * UI.scale)} ${esc(v.yield.unit)}</b> · ` : ''}${fmtDay(v.createdAt)}</span><span class="scl">${[[0.5, '½'], [1, '×1'], [2, '×2'], [3, '×3']].map(([k, l]) => `<button class="btn sm ${UI.scale === k ? 'pri' : ''}" data-act="scale" data-id="${k}">${l}</button>`).join('')}</span></div>
+    <div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}</div>
       ${table(st.rows, { showCost: st.hasCost, hasBase: !!v.baseId })}
       ${missingHtml(st)}
       <div class="row sm" style="margin-top:10px"><span>Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b></span></div>${costKpis(st, v, UI.scale)}</div>
@@ -1185,7 +1186,7 @@ document.addEventListener('input', e => {
   if (t.dataset.f === 'bartxt') { UI.barTxt = t.value; return; }
   if (t.dataset.f === 'matsearch') { UI.mq = t.value; $('#matBody').innerHTML = matRowsHtml(); return; }
   if (t.dataset.f === 'search') { UI.q = t.value; const l = $('#rlist'); if (l) l.innerHTML = recipeCards(); return; }
-  if (t.dataset.f === 'scale') { const n = parseQty(t.value); if (n && n > 0) { UI.scale = n; clearTimeout(ACT._st); ACT._st = setTimeout(() => { renderMain(); const s = $('[data-f="scale"]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 600); } return; }
+  if (t.dataset.f === 'scale') { let n = parseQty(t.value); const yq = +t.dataset.yq; if (n && n > 0) { UI.scale = yq ? n / yq : n; clearTimeout(ACT._st); ACT._st = setTimeout(() => { renderMain(); const s = $('[data-f="scale"]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 600); } return; }
   if (!r) return;
   if (t.dataset.f && ['name', 'category', 'tags'].includes(t.dataset.f)) { if (t.dataset.f === 'tags') r.tags = t.value.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean); else r[t.dataset.f] = t.value; r.updatedAt = Date.now(); renderSide(); save(); return; }
   if (!r.draft) return;
