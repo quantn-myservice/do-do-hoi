@@ -1182,6 +1182,7 @@ const ACT = {
   wsCreate: () => wsCreate($('#wsName')?.value),
   wsRenameDo: async () => { await wsRename($('#wsName')?.value); toast('Đã lưu tên'); },
   wsInvite, wsKick: d => wsKick(d.id),
+  wsJoin: wsJoinOpen, wsJoinGo, wsPickImages,
   wsLeave: () => { if (confirm('Gỡ workspace này khỏi danh sách trên máy? Dữ liệu trên Drive vẫn còn.')) wsRemove(); },
   moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v;
     modal(`<div class="mm">${view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button><label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : ''}<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}</div>`); },
@@ -1768,6 +1769,50 @@ async function wsKick(pid) {
   try { await getToken(false); await gx(`${DRIVE}/${WS().folderId}/permissions/${pid}`, { method: 'DELETE' }); toast('Đã gỡ khỏi workspace'); } catch (e) { toast(friendlyDrive(e)); }
   wsMembersLoad();
 }
+
+/* Tham gia workspace được chia sẻ: với scope drive.file, app chỉ truy cập tệp người dùng tự chọn qua Google Picker.
+ * Chọn thư mục KHÔNG cấp quyền cho tệp con, nên phải chọn thêm bảng tính (và ảnh gốc nếu muốn xem) trong thư mục đó. */
+const MIME_SHEET = 'application/vnd.google-apps.spreadsheet', MIME_IMG = 'image/jpeg,image/png,image/webp,image/gif';
+function pickerLoad() {
+  if (window.google?.picker) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const go = () => window.gapi.load('picker', { callback: res, onerror: () => rej(new Error('Không tải được bộ chọn của Google.')) });
+    if (window.gapi?.load) return go();
+    const sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js'; sc.async = true; sc.onload = go; sc.onerror = () => rej(new Error('Không tải được bộ chọn của Google. Kiểm tra mạng.')); document.head.appendChild(sc);
+  });
+}
+async function pickDocs(kind, parentId, mimes) {
+  await pickerLoad(); const P = google.picker;
+  const view = kind === 'folder' ? new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setOwnedByMe(false) : new P.DocsView(P.ViewId.DOCS).setParent(parentId).setIncludeFolders(false).setMimeTypes(mimes);
+  return new Promise(res => {
+    const b = new P.PickerBuilder().setAppId(CFG.GOOGLE_APP_ID).setOAuthToken(gTok).setDeveloperKey(CFG.GOOGLE_API_KEY).setLocale('vi').addView(view).setCallback(d => { if (d.action === P.Action.PICKED) res(d.docs || []); else if (d.action === P.Action.CANCEL) res(null); });
+    if (kind !== 'folder') b.enableFeature(P.Feature.MULTISELECT_ENABLED);
+    b.build().setVisible(true);
+  });
+}
+const pickReady = () => { if (!CFG.GOOGLE_CLIENT_ID || !USER) { toast('Chưa kết nối Google'); return false; } if (!CFG.GOOGLE_API_KEY) { toast('Chưa cấu hình khoá Google Picker (GOOGLE_API_KEY)'); return false; } return true; };
+function wsJoinOpen() {
+  modal(`<h2>Tham gia workspace</h2><div class="sm" style="margin:6px 0 12px">Chọn thư mục được chia sẻ cho bạn, rồi chọn bảng tính trong thư mục đó.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" data-act="wsJoinGo">Chọn thư mục</button></div>`);
+}
+async function wsJoinGo() {
+  if (!pickReady()) return;
+  try {
+    await getToken(true); closeModal();
+    const fd = await pickDocs('folder'); if (!fd || !fd.length) return; const folder = fd[0];
+    const fs = await pickDocs('files', folder.id, MIME_SHEET + ',' + MIME_IMG); if (!fs) return;
+    const sheet = fs.find(d => d.mimeType === MIME_SHEET); if (!sheet) return toast('Hãy chọn bảng tính của workspace');
+    const info = await gx(`${DRIVE}/${sheet.id}?fields=id,name,capabilities(canEdit),owners(emailAddress)`), owner = info.owners?.[0]?.emailAddress || '';
+    const old = WSL.list.find(w => w.sheetId === sheet.id); if (old) { toast('Workspace này đã có trong danh sách'); return wsSwitch(old.id); }
+    const m = String(info.name || '').match(/^Ví công thức - dữ liệu - (.+) - recipebook\.bube-shop\.com$/), nm = m ? m[1] : (info.name === SHEET_TITLE ? 'Của ' + (owner.split('@')[0] || 'bạn') : info.name || 'Workspace');
+    const role = String(owner).toLowerCase() === String(USER.email).toLowerCase() ? 'owner' : info.capabilities?.canEdit === false ? 'viewer' : 'editor';
+    const w = { id: 'j' + sheet.id, name: nm, role, folderId: folder.id, sheetId: sheet.id, ownerEmail: owner, synced: false, last: 0, joined: true };
+    WSL.list.push(w); wsSaveList(); await wsSwitch(w.id); toast('Đã tham gia workspace');
+  } catch (e) { toast(friendlyDrive(e)); }
+}
+async function wsPickImages() {
+  const w = WS(); if (!w.folderId || !pickReady()) return;
+  try { await getToken(true); closeModal(); const ds = await pickDocs('files', w.folderId, MIME_IMG); if (ds && ds.length) { toast(`Đã cấp quyền cho ${ds.length} ảnh`); renderMain(); } } catch (e) { toast(friendlyDrive(e)); }
+}
 function wsMenuOpen() {
   modal(`<h2>Workspace</h2><div class="wsl">${WSL.list.map(w => `<button class="wsi ${w.id === WSL.cur ? 'on' : ''}" data-act="wsSwitch" data-id="${esc(w.id)}"><span class="sp wsn">${esc(w.name)}</span><span class="tag ${w.role === 'owner' ? 'main' : ''}">${ROLE_VI[w.role]}</span>${w.id === WSL.cur ? icoSvg('check') : ''}</button>`).join('')}</div>
     <div class="mm" style="margin-top:12px"><button class="btn" data-act="wsNew">＋ Tạo workspace</button>${ACT.wsJoin ? `<button class="btn" data-act="wsJoin">${icoSvg('link')} Tham gia workspace</button>` : ''}<button class="btn" data-act="wsManage">${icoSvg('sliders')} Quản lý</button></div>`);
@@ -1782,6 +1827,7 @@ function wsManageOpen() {
     ${own ? `<div class="row"><input id="wsName" class="sp" value="${esc(w.name)}" maxlength="60" autocomplete="off"><button class="btn" data-act="wsRenameDo">Lưu tên</button></div>` : `<div class="row"><b class="sp">${esc(w.name)}</b></div>`}
     <div class="sm mut" style="margin:8px 0">Chủ: ${esc(w.ownerEmail || '-')} · Vai trò của bạn: <b>${ROLE_VI[w.role]}</b></div>
     <div id="wsMem"></div>
+    ${w.folderId && CFG.GOOGLE_API_KEY ? '<div class="row" style="margin-top:10px"><button class="btn" data-act="wsPickImages">Chọn ảnh gốc để xem</button></div>' : ''}
     <div class="row" style="margin-top:12px"><button class="btn danger" data-act="wsLeave">Gỡ khỏi danh sách</button><span class="sp"></span><button class="btn" data-act="mmClose">Đóng</button></div>
     <div class="xs mut" style="margin-top:8px">Chỉ gỡ khỏi danh sách trên máy này. Dữ liệu trên Drive và trong máy vẫn giữ.</div>`);
   wsMembersLoad();
