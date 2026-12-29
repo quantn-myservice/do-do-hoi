@@ -360,6 +360,7 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 @media (max-width:820px){.top h1{font-size:16px}}
 .mems{display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow:auto}.mem{display:flex;align-items:center;gap:8px;min-height:40px}.mem select{width:auto;min-height:36px}
 #wsMem .row select{width:auto;min-height:40px}
+body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="edit"],body.ro [data-act="barOpen"],body.ro [data-act="addMat"]{display:none!important}
 </style>
 </head>
 <body>
@@ -424,11 +425,19 @@ const verById = (r, id) => r.versions.find(v => v.id === id);
 const mainV = r => r.versions.find(v => v.id === r.mainId) || [...r.versions].reverse().find(v => !v.archived) || r.versions[r.versions.length - 1];
 const viewedV = r => verById(r, UI.viewVer) || mainV(r);
 
+const STAMP = new Map();
+function stampInit() { STAMP.clear(); S.recipes.forEach(r => { STAMP.set('r' + r.id, r.updatedAt || 0); r.versions.forEach(v => STAMP.set('v' + v.id, 1)); }); S.materials.forEach(m => STAMP.set('m' + m.id, m.updatedAt || 0)); }
+function stampBy() {
+  const me = USER?.email; if (!me || RO()) return;
+  const chk = (k, o, ts) => { if (STAMP.get(k) !== ts) { o.updatedBy = me; STAMP.set(k, ts); } };
+  S.recipes.forEach(r => { chk('r' + r.id, r, r.updatedAt || 0); r.versions.forEach(v => { if (!STAMP.has('v' + v.id)) { v.by = me; STAMP.set('v' + v.id, 1); } }); });
+  S.materials.forEach(m => chk('m' + m.id, m, m.updatedAt || 0));
+}
 let saveT;
 function save() { setStatus('Đang lưu…'); clearTimeout(saveT); saveT = setTimeout(flush, 300); }
 async function flush() {
   clearTimeout(saveT);
-  try { await store.set(DBK(), S); UI.saveErr = false; setStatus('✓ Đã lưu trong máy này'); fileBackupSoon(); syncSoon(); }
+  try { stampBy(); await store.set(DBK(), S); UI.saveErr = false; setStatus('✓ Đã lưu trong máy này'); fileBackupSoon(); syncSoon(); }
   catch (e) { UI.saveErr = true; setStatus('⚠ KHÔNG lưu được! Hãy tải bản sao lưu ngay.'); }
 }
 function setStatus(t) { UI.stTxt = t || ''; const e = $('#status'); if (e) { e.textContent = UI.stTxt + (typeof syncLabel === 'function' ? syncLabel() : ''); e.style.color = UI.saveErr ? 'var(--bad)' : ''; } }
@@ -536,7 +545,7 @@ function commitDraft() {
 }
 function selectRecipe(id) {
   UI.sel = id; UI.page = 'recipes'; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; const r = cur(); UI.tab = 'view'; UI.viewVer = null; UI.editing = false; UI.scale = 1; UI.cmpA = UI.cmpB = null; UI.drawer = false; render();
-  if (r && r.versions.length && !(r.images || []).length && !r.imgTried && ST.apiKey && ST.web !== false) { r.imgTried = true; save(); findImages(r); }
+  if (r && r.versions.length && !(r.images || []).length && !r.imgTried && ST.apiKey && ST.web !== false && !RO()) { r.imgTried = true; save(); findImages(r); }
 }
 
 /* ============ Hiển thị ============ */
@@ -545,9 +554,9 @@ function render() {
   a.innerHTML = `<header class="top"></header><aside></aside><div class="scrim" data-act="drawer"></div><main id="main"></main>`; renderSide(); renderMain();
 }
 function topHtml() {
-  return `<button class="btn sm menu" data-act="drawer" aria-label="Menu">☰</button><h1>Ví công thức</h1>${USER && WSL.list.length ? `<button class="btn sm wsb" data-act="wsMenu" title="Workspace">${esc(WS().name)} <span class="chev">▾</span></button>` : ''}<span class="sp"></span>${userBtn()}`;
+  return `<button class="btn sm menu" data-act="drawer" aria-label="Menu">☰</button><h1>Ví công thức</h1>${USER && WSL.list.length ? `<button class="btn sm wsb" data-act="wsMenu" title="Workspace">${esc(WS().name)}${WS().role !== 'owner' ? ' · ' + ROLE_VI[WS().role] : ''} <span class="chev">▾</span></button>` : ''}<span class="sp"></span>${userBtn()}`;
 }
-function renderTop() { const t = $('.top'); if (t) t.innerHTML = topHtml(); setStatus(UI.stTxt); }
+function renderTop() { const t = $('.top'); if (t) t.innerHTML = topHtml(); document.body.classList.toggle('ro', typeof RO === 'function' && RO()); setStatus(UI.stTxt); }
 function renderSide() { const a = $('aside'); if (a) a.innerHTML = sideHtml(); renderTop(); }
 function recipeCards() {
   const q = norm(UI.q);
@@ -585,7 +594,7 @@ function renderMain() {
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
   const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi AI']];
   m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <span class="row">${UI.tab === 'view' && !UI.editing && v ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa bằng AI" title="Sửa bằng AI">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
+      <span class="row">${UI.tab === 'view' && !UI.editing && v && !RO() ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa bằng AI" title="Sửa bằng AI">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
       <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}"><span class="ti">${ic}</span>${l}</button>`).join('')}</div></div>
     <div class="body" id="body">${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
   m.scrollTop = sc;
@@ -646,7 +655,7 @@ function versHtml(r) {
     const st = stats(v.ings), idx = r.versions.indexOf(v), prev = [...r.versions].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0];
     return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${v.id === r.mainId ? '<span class="tag main">Đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
       <div class="sm vnote" data-act="editNote" data-id="${v.id}" title="Sửa ghi chú">${v.changeNote ? esc(v.changeNote) : '<span class="mut">Thêm ghi chú</span>'}</div>
-      <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú AI' : ''}</div>
+      <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú AI' : ''}${v.by ? ' · Sửa bởi ' + esc(v.by) : ''}</div>
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">So v${prev.no}</button>` : ''}${v.id !== r.mainId ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Sửa từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}" title="Lưu trữ / Khôi phục" aria-label="Lưu trữ / Khôi phục">${v.archived ? '↩' : '📦'}</button>` : ''}</div></div></div>`;
   }).join('') + (hidden ? `<button class="btn sm" data-act="toggleArch">${UI.showArch ? 'Ẩn' : 'Hiện'} ${hidden} bản đã lưu trữ</button>` : '');
 }
@@ -1184,8 +1193,9 @@ const ACT = {
   wsInvite, wsKick: d => wsKick(d.id),
   wsJoin: wsJoinOpen, wsJoinGo, wsPickImages,
   wsLeave: () => { if (confirm('Gỡ workspace này khỏi danh sách trên máy? Dữ liệu trên Drive vẫn còn.')) wsRemove(); },
-  moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v;
-    modal(`<div class="mm">${view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button><label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : ''}<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}</div>`); },
+  moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v, ro = RO();
+    const items = (view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button>` : '') + (view && !ro ? `<label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : '') + (ro ? '' : `<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}`);
+    if (items) modal(`<div class="mm">${items}</div>`); },
   mmDo: d => { closeModal(); ACT[d.id] && ACT[d.id]({}); },
   quick: d => sendAI(QUICK[+d.id][1]),
   send: () => { if (UI.busy) return UI.abort?.abort(); const t = $('#chatIn'); const v = t.value.trim(); if (!v) return; t.value = ''; t.style.height = ''; sendAI(v); },
@@ -1197,7 +1207,7 @@ const ACT = {
       ings: o.ingredients.map(i => { const old = v?.ings.find(x => norm(x.name) === norm(i.name)); return { id: old?.id || uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || old?.unit || ''), price: fmtQty(old ? parseQty(old.price) : S.prices[norm(i.name)]), note: String(i.note || old?.note || '') }; }).concat([blankIng()]) };
     UI.editing = true; UI.tab = 'view'; save(); renderMain(); toast('Đã tạo bản nháp - xem lại rồi bấm "Lưu thành phiên bản mới"'); },
 };
-document.addEventListener('click', e => { if (e.target.closest('a[href]')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f) f(b.dataset, b, e); });
+document.addEventListener('click', e => { if (e.target.closest('a[href]')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f && RO() && RO_BLOCK.has(b.dataset.act)) return toast(RO_MSG); if (f) f(b.dataset, b, e); });
 document.addEventListener('input', e => {
   const t = e.target, r = cur(); if (t.classList && t.classList.contains('ai-in')) growTa(t);
   if (t.dataset.f === 'bartxt') { UI.barTxt = t.value; return; }
@@ -1216,7 +1226,7 @@ document.addEventListener('change', e => {
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
   if (t.dataset.f === 'wsRole') { wsSetRole(t.dataset.pid, t.value); return; }
   if (t.dataset.f === 'allVers') { UI.allVers = t.checked; t.closest('.chip').classList.toggle('on', t.checked); }
-  if (t.dataset.f === 'recimg' && r) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
+  if (t.dataset.f === 'recimg' && r && !RO()) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
   if (t.dataset.f === 'nfile') { addFiles([...t.files], UI.att, drawAtt); t.value = ''; }
   if (t.dataset.f === 'agimg') { addFiles([...t.files], UI.ag.att, drawAgAtt); t.value = ''; }
   if (t.dataset.f === 'barimg') { addFiles([...t.files], UI.barAtt, drawBarAtt); t.value = ''; }
@@ -1351,7 +1361,7 @@ function resizeUrl(src, max, q) {
   });
 }
 async function addRecipeImages(r, files) {
-  let n = 0;
+  if (RO()) return; let n = 0;
   for (const f of files) {
     if ((r.images || []).length >= MAX_IMG) { toast(`Mỗi công thức tối đa ${MAX_IMG} ảnh`); break; }
     if (!f.type.startsWith('image/')) { toast('Chỉ nhận tệp ảnh'); continue; }
@@ -1368,7 +1378,7 @@ const testImg = url => new Promise(res => {
 });
 const IMG_PROMPT = `Bạn tìm ảnh sản phẩm trên web. Dùng kết quả tìm kiếm web để tìm ảnh thật của MÓN / SẢN PHẨM đã làm xong (không phải ảnh nguyên liệu, không phải logo). CHỈ trả JSON: {"images":[{"url":"link TRỰC TIẾP tới tệp ảnh (.jpg .jpeg .png .webp)","page":"link trang chứa ảnh","title":"mô tả ngắn"}]}. Tối đa 5 ảnh, ảnh rõ nét, nên ưu tiên trang công thức hoặc trang bán sản phẩm. Chỉ dùng link có trong kết quả tìm kiếm, tuyệt đối không bịa link. Không tìm được thì trả {"images":[]}.`;
 async function findImages(r) {
-  if (!ST.apiKey || UI.imgBusy[r.id]) return 0;
+  if (!ST.apiKey || UI.imgBusy[r.id] || RO()) return 0;
   UI.imgBusy[r.id] = true; UI.imgMsg[r.id] = ''; if (cur() === r) renderMain();
   let added = 0;
   try {
@@ -1422,6 +1432,7 @@ function softRender() {
 }
 /* Công thức có nguyên liệu chưa nằm trong trang Nguyên vật liệu: thêm vào ngay, rồi nhờ AI tìm giá (ước tính, có nguồn). */
 async function ensureMaterials(r, v) {
+  if (RO()) return;
   const miss = [];
   (v?.ings || []).forEach(i => { const n = String(i.name || '').trim(); if (n && !matFor(n) && !miss.some(x => norm(x.name) === norm(n))) miss.push({ name: n, unit: i.unit }); });
   if (!miss.length) return 0;
@@ -1544,6 +1555,7 @@ function applyVersion(r, pv, changeNote, base) {
   r.versions.push(pv); r.mainId = pv.id; r.updatedAt = Date.now();
 }
 function agentConfirm(mi, aid) {
+  if (RO()) return toast(RO_MSG);
   const m = S.agent.chat[mi], a = m && (m.actions || []).find(x => x.id === aid); if (!a || a.status !== 'pending') return;
   try {
     if (a.type === 'edit_recipe') {
@@ -1586,7 +1598,7 @@ function agCard(mi, a) {
     body = `<div class="gal">${a.images.map(x => `<div class="th"><img src="${esc(x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"></div>`).join('')}</div>`;
   }
   const act = a.status === 'pending'
-    ? `<div class="row" style="margin-top:10px"><button class="btn pri sm" data-act="agConfirm" data-m="${mi}" data-a="${a.id}">${icoSvg('check')} Xác nhận</button><button class="btn sm" data-act="agSkip" data-m="${mi}" data-a="${a.id}">Bỏ qua</button></div>`
+    ? `<div class="row" style="margin-top:10px"><button class="btn pri sm" data-act="agConfirm" data-m="${mi}" data-a="${a.id}"${RO() ? ' disabled title="Bạn chỉ có quyền xem"' : ''}>${icoSvg('check')} Xác nhận</button><button class="btn sm" data-act="agSkip" data-m="${mi}" data-a="${a.id}">Bỏ qua</button></div>`
     : `<div class="row" style="margin-top:8px"><span class="tag ${a.status === 'done' ? 'main' : 'warn'}">${a.status === 'done' ? 'Đã áp dụng' : a.status === 'skip' ? 'Đã bỏ qua' : 'Lỗi: ' + esc(a.err || '')}</span>${a.status === 'done' && a.newId && R(a.newId) ? `<button class="btn sm" data-act="agOpenRecipe" data-id="${a.newId}">Mở công thức</button>` : ''}${a.status === 'done' && a.type === 'edit_recipe' && R(a.recipeId) ? `<button class="btn sm" data-act="agOpenRecipe" data-id="${a.recipeId}">Xem công thức</button>` : ''}</div>`;
   return `<div class="agcard ${a.status}"><div class="agct">${icoSvg(a.type === 'update_materials' ? 'box' : a.type === 'add_images' ? 'image' : a.type === 'create_recipe' ? 'plus' : 'pencil')} <b>${esc(title)}</b></div>${body}${act}</div>`;
 }
@@ -1676,6 +1688,8 @@ function showLogin() {
 
 /* ============ Workspace: mỗi workspace là một thư mục Drive + một Google Sheet ============ */
 const ROLE_VI = { owner: 'Chủ', editor: 'Sửa', viewer: 'Xem' };
+const RO_MSG = 'Bạn chỉ có quyền xem workspace này';
+const RO_BLOCK = new Set(['newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
 const WS = () => WSL.list.find(w => w.id === WSL.cur) || WSL.list[0];
@@ -1705,7 +1719,7 @@ const qs = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 async function wsLoadData() {
   S = freshS();
   try { const d = await store.get(DBK()); if (d) { S = Object.assign(S, d); S.recipes.forEach(r => (r.chat || []).forEach(m => { if (m.streaming) { m.streaming = false; if (!m.content) m.error = 'Bị gián đoạn, hãy hỏi lại.'; } })); } } catch (e) { UI.saveErr = true; }
-  migrate();
+  migrate(); stampInit();
 }
 async function wsSwitch(id) {
   if (id === WSL.cur || !WSL.list.some(w => w.id === id)) return;
@@ -1932,21 +1946,25 @@ async function pushRemote() {
   await gx(`${SH}${SY.id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: [{ range: '_data!A1', values: rows }, { range: 'Công thức!A1', values: rc }, { range: 'Nguyên vật liệu!A1', values: mt }] }) });
 }
 function mergeData(d) {
+  const me = String(USER?.email || '').toLowerCase(), last = WS()?.last || 0, cf = [], upd = new Set();
+  const note = (x, o) => { const who = String(x.updatedBy || ''); if (!last || !who || who.toLowerCase() === me) return; if (o && (o.updatedAt || 0) > last) cf.push({ name: x.name, who }); else upd.add(who); };
   S.meta.deleted = S.meta.deleted || {};
   Object.entries(d.deleted || {}).forEach(([k, v]) => { if ((S.meta.deleted[k] || 0) < v) S.meta.deleted[k] = v; });
-  (d.recipes || []).forEach(x => { const o = R(x.id); if (!o) { x.chat = x.chat || []; S.recipes.push(x); } else if ((x.updatedAt || 0) > (o.updatedAt || 0)) { x.chat = o.chat || []; x.draft = o.draft || null; const loc = new Map((o.images || []).map(i => [i.id, i])); (x.images || []).forEach(i => { const l = loc.get(i.id); if (l && l.data) i.data = l.data; }); S.recipes[S.recipes.indexOf(o)] = x; } });
+  (d.recipes || []).forEach(x => { const o = R(x.id); if (!o) { note(x, null); x.chat = x.chat || []; S.recipes.push(x); } else if ((x.updatedAt || 0) > (o.updatedAt || 0)) { note(x, o); x.chat = o.chat || []; x.draft = o.draft || null; const loc = new Map((o.images || []).map(i => [i.id, i])); (x.images || []).forEach(i => { const l = loc.get(i.id); if (l && l.data) i.data = l.data; }); S.recipes[S.recipes.indexOf(o)] = x; } });
   S.recipes = S.recipes.filter(r => !((S.meta.deleted[r.id] || 0) >= (r.updatedAt || 0)));
-  (d.materials || []).forEach(x => { const i = S.materials.findIndex(y => y.id === x.id || norm(y.name) === norm(x.name)); if (i < 0) S.materials.push(x); else if ((x.updatedAt || 0) > (S.materials[i].updatedAt || 0)) S.materials[i] = x; });
-  S.materials.forEach(normMat);
+  (d.materials || []).forEach(x => { const i = S.materials.findIndex(y => y.id === x.id || norm(y.name) === norm(x.name)); if (i < 0) { note(x, null); S.materials.push(x); } else if ((x.updatedAt || 0) > (S.materials[i].updatedAt || 0)) { note(x, S.materials[i]); S.materials[i] = x; } });
+  S.materials.forEach(normMat); stampInit();
+  return { cf, upd: [...upd] };
 }
 async function syncNow(interactive) {
   if (!CFG.GOOGLE_CLIENT_ID || !USER || syncBusy) return; syncBusy = true; SY.state = 'busy'; setStatus(UI.stTxt);
   try {
     await getToken(interactive); await ensureSheet();
     uploadPendingImgs().catch(() => {});
-    const rem = await pullRemote(); if (rem) mergeData(rem);
+    const rem = await pullRemote(), mg = rem ? mergeData(rem) : null;
     await store.set(DBK(), S); if (!RO()) await pushRemote();
     SY.on = true; SY.state = 'ok'; SY.last = Date.now(); SY.err = ''; wsPersist({ synced: true, last: SY.last });
+    if (mg?.cf.length) toast(`Bản mới hơn của ${mg.cf[0].who} đã thay thế thay đổi của bạn ở “${mg.cf[0].name}”${mg.cf.length > 1 ? ` và ${mg.cf.length - 1} mục khác` : ''}`); else if (mg?.upd.length) toast(`Đã nhận thay đổi từ ${mg.upd[0]}${mg.upd.length > 1 ? ` và ${mg.upd.length - 1} người khác` : ''}`);
     if ($('#main') && !UI.editing && !(UI.bar && UI.bar.busy)) { renderSide(); renderMain(); }
   } catch (e) {
     SY.err = friendlyDrive(e);
