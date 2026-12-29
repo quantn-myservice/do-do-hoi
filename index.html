@@ -417,6 +417,7 @@ body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="ed
 .pick .pl{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick .i{width:14px;height:14px;color:var(--mut);flex:none}.pick:hover .i{color:var(--acc)}
 
 .subbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--acc2);color:var(--ink);margin-bottom:10px}
+#subPop{position:fixed;z-index:60;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 28px rgba(60,40,20,.18);padding:8px}#subPop input{flex:none}#subPop .pickl{margin:0;flex:1;min-height:0;max-height:none}#subPop .fr.hl{background:var(--bg)}
 .pickl{display:flex;flex-direction:column;gap:2px;margin-top:10px;max-height:46vh;overflow:auto}.pickl .fr{min-height:42px}.pickl .fr .xs{flex:none}
 .dgh{min-width:36px;width:36px;padding:0;border:0;background:transparent;color:var(--mut);cursor:grab;touch-action:none;flex:none}.dgh:hover{background:var(--bg)}.dgh .i{width:16px;height:16px}
 tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 14px rgba(60,40,20,.14);position:relative;z-index:2}body.dgon,body.dgon *{cursor:grabbing!important;user-select:none}
@@ -1266,16 +1267,35 @@ function seedMats() {
   [['Trứng gà', 'quả', 3500, 55], ['Đường', 'kg', 22000], ['Bột mì số 11', 'kg', 20000], ['Sữa tươi', 'lít', 30000], ['Dầu ăn', 'lít', 45000], ['Bột nở', 'kg', 80000], ['Muối', 'kg', 8000], ['Nước cốt chanh', 'lít', 60000]]
     .forEach(([name, unit, price, perG]) => { if (!matFor(name)) S.materials.push(normMat({ id: uid(), name, unit, price, perG: perG || null, note: '', updatedAt: Date.now(), history: [] })); });
 }
-function subPickOpen(ingId) {
+function subClose() { const e = $('#subPop'); if (e) e.remove(); document.removeEventListener('pointerdown', subOut, true); document.removeEventListener('keydown', subKey, true); $('#main')?.removeEventListener('scroll', subClose); window.removeEventListener('resize', subClose); }
+function subOut(e) { if (!e.target.closest('#subPop')) subClose(); }
+function subKey(e) {
+  const pop = $('#subPop'); if (!pop) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); subClose(); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+  const items = [...pop.querySelectorAll('.fr')]; if (!items.length) return; let i = items.findIndex(x => x.classList.contains('hl'));
+  if (e.key === 'Enter') { e.preventDefault(); (items[i] || items[0]).click(); return; }
+  e.preventDefault(); items[i]?.classList.remove('hl'); i = e.key === 'ArrowDown' ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1); items[i].classList.add('hl'); items[i].scrollIntoView({ block: 'nearest' });
+}
+function subPickOpen(ingId, btn) {
+  subClose();
   const r = cur(), v = viewedV(r), i = v && v.ings.find(x => x.id === ingId); if (!i) return;
   const q = parseQty(i.qty) || 1, cur0 = (subMap(r, v) || {})[ingId] || null, orig = matFor(i.name);
-  modal(`<h2>Thay nguyên liệu</h2><div class="xs mut" style="margin:-6px 0 8px">${esc(i.name)} · ${fmtQty(parseQty(i.qty))} ${esc(i.unit || '')}</div><input id="subQ" placeholder="Tìm nguyên vật liệu" autocomplete="off"><div class="pickl" id="subL"></div>`);
+  const pop = document.createElement('div'); pop.id = 'subPop';
+  pop.innerHTML = `<input id="subQ" placeholder="Tìm nguyên vật liệu" autocomplete="off"><div class="pickl" id="subL"></div>`; document.body.appendChild(pop);
   const draw = () => {
     const t = norm($('#subQ').value), list = S.materials.filter(m => !t || norm(m.name).includes(t)).sort(matSort);
     $('#subL').innerHTML = list.map(m => { const std = matStd(m), mis = std && convertCost(q, i.unit, m) == null; const on = (cur0 || orig) && (cur0 || orig).id === m.id;
-      return `<button class="fr${on ? ' on' : ''}" data-act="subSet" data-id="${esc(m.id)}" data-ing="${esc(ingId)}"><span class="fl">${esc(m.name)}${orig && orig.id === m.id ? ' <span class="xs mut">gốc</span>' : ''}</span>${!std ? '<span class="xs mut">chưa có giá</span>' : mis ? '<span class="xs mut">khác đơn vị</span>' : ''}<span class="xs mut">${std ? esc(fmtPpb(m)) : ''}</span></button>`; }).join('') || '<div class="empty sm">Không thấy.</div>';
+      return `<button class="fr${on ? ' on' : ''}" data-act="subSet" data-id="${esc(m.id)}" data-ing="${esc(ingId)}"><span class="fl">${esc(m.name)}</span>${!std ? '<span class="xs mut">chưa có giá</span>' : mis ? '<span class="xs mut">khác đơn vị</span>' : ''}<span class="xs mut">${std ? esc(fmtPpb(m)) : ''}</span></button>`; }).join('') || '<div class="empty sm">Không thấy.</div>';
+    const f = $('#subL .fr'); if (f) f.classList.add('hl');
   };
-  $('#subQ').oninput = draw; draw(); if (matchMedia('(hover:hover)').matches) setTimeout(() => $('#subQ')?.focus(), 50);
+  const br = btn.getBoundingClientRect(), W = Math.min(innerWidth - 16, Math.max(br.width, 300)), left = Math.max(8, Math.min(br.left, innerWidth - W - 8));
+  const below = innerHeight - br.bottom - (innerWidth <= 820 ? 64 : 0), up = br.top > below && below < 260, room = (up ? br.top : below) - 12;
+  pop.style.cssText = `left:${left}px;width:${W}px;max-height:${Math.max(180, Math.min(380, room))}px;${up ? `bottom:${innerHeight - br.top + 4}px` : `top:${br.bottom + 4}px`}`;
+  $('#subQ').oninput = draw; draw();
+  const on = $('#subL .fr.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  if (matchMedia('(hover:hover)').matches) setTimeout(() => $('#subQ')?.focus(), 0);
+  setTimeout(() => { document.addEventListener('pointerdown', subOut, true); document.addEventListener('keydown', subKey, true); $('#main')?.addEventListener('scroll', subClose); window.addEventListener('resize', subClose); }, 0);
 }
 function missingHtml(st) {
   const names = [...new Map(st.missing.map(n => [norm(n), n])).values()]; if (!names.length) return '';
@@ -1523,8 +1543,8 @@ const ACT = {
   flyRec: d => { UI.drawer = false; selectRecipe(d.id); },
   dnBack: () => { dnSet(UI.dn && UI.dn.lvl === 3 ? { lvl: 2 } : null); renderSide(); },
   dnReset: () => { dnSet(null); renderSide(); },
-  subPick: d => subPickOpen(d.id),
-  subSet: d => { const r = cur(), v = viewedV(r); if (!v) return; if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== v.id) UI.sub = { rid: r.id, vid: v.id, map: {} }; const i = v.ings.find(x => x.id === d.ing), orig = i && matFor(i.name); if (!d.id || (orig && orig.id === d.id)) delete UI.sub.map[d.ing]; else UI.sub.map[d.ing] = d.id; if (!Object.keys(UI.sub.map).length) UI.sub = null; closeModal(); renderMain(); },
+  subPick: (d, t) => subPickOpen(d.id, t),
+  subSet: d => { const r = cur(), v = viewedV(r); if (!v) return; if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== v.id) UI.sub = { rid: r.id, vid: v.id, map: {} }; const i = v.ings.find(x => x.id === d.ing), orig = i && matFor(i.name); if (!d.id || (orig && orig.id === d.id)) delete UI.sub.map[d.ing]; else UI.sub.map[d.ing] = d.id; if (!Object.keys(UI.sub.map).length) UI.sub = null; subClose(); renderMain(); },
   pdf: () => pdfOpen(false),
   pdfList: () => pdfOpen(true),
   vwSet: d => { VW[d.k] = d.id; vwSave(); renderMain(); },
