@@ -308,6 +308,7 @@ a{color:var(--acc-d)}
 .catr.ed{flex-wrap:wrap}.catr.ed>input{flex:1 1 100%}.catr .cb{display:flex;align-items:center;gap:6px;flex:1 1 100%}
 .kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.kv:last-of-type{border-bottom:0}.kv b{min-width:0;overflow-wrap:anywhere;text-align:right;font-weight:600}
 .kvb{padding:9px 0}.kvb .sm{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.pdfo{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:10px}.pdfo label,.pdfl label{display:flex;gap:8px;align-items:center;min-height:34px}.pdfl{max-height:26vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:2px 10px}
 .vtog{display:flex;gap:2px;background:#f3ede6;padding:3px;border-radius:12px;flex:none}
 .vtog button{width:34px;min-height:32px;border:0;background:transparent;color:var(--mut);border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0}
 .vtog button .i{width:18px;height:18px}
@@ -613,7 +614,7 @@ function recipeCards() {
     return `<div><button class="grow ${open ? 'open' : ''}" data-act="gToggle" data-id="${esc(k)}" aria-expanded="${open}"><span class="ni">${icoSvg('folder')}</span><b>${esc(k || 'Chưa phân nhóm')}</b><span class="tag">${g.length}</span>${icoSvg('right').replace('class="i"', 'class="i ch"')}</button>${open ? `<div class="gbody"><div class="${VW.vw === 'row' ? 'rrows' : 'rgrid'}">${g.map(recipeItem).join('')}</div></div>` : ''}</div>`; }).join('');
 }
 function listPageHtml() {
-  return `<div class="head pb"><div class="row"><h2 class="sp">📖 Công thức</h2><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button></div>
+  return `<div class="head pb"><div class="row"><h2 class="sp" style="white-space:nowrap">📖 Công thức</h2><button class="btn ico" data-act="pdfList" aria-label="Xuất PDF" title="Xuất PDF">${icoSvg('download')}</button><button class="btn pri" data-act="newRecipe">＋ <span class="hm">Công thức </span>mới</button></div>
     <div class="row" style="margin-top:16px;flex-wrap:nowrap"><input type="text" class="sp" placeholder="Tìm tên món, nguyên liệu…" value="${esc(UI.q)}" data-f="search">${S.cats?.length && VW.grp !== 'cat' ? catSelectHtml(UI.cat, 'data-f="catFilter" aria-label="Nhóm món" class="catf"').replace('<option value="">Chưa phân loại</option>', '<option value="">Tất cả nhóm</option>').replace(/<option value="__new">[^<]*<\/option>/, '') : ''}</div>
     <div class="fbar"><div class="filters">${[['active', 'Đang dùng'], ['fav', '★ Yêu thích'], ['arch', 'Lưu trữ']].map(([k, l]) => `<button class="${UI.filter === k ? 'on' : ''}" data-act="filter" data-id="${k}">${l}</button>`).join('')}</div>
       <div class="vtog" role="group" aria-label="Gom theo"><button class="${VW.grp === 'rec' ? 'on' : ''}" data-act="vwSet" data-k="grp" data-id="rec" aria-label="Tất cả công thức" title="Công thức">${icoSvg('book')}</button><button class="${VW.grp === 'cat' ? 'on' : ''}" data-act="vwSet" data-k="grp" data-id="cat" aria-label="Theo nhóm món" title="Nhóm món">${icoSvg('folder')}</button></div>
@@ -643,7 +644,7 @@ function renderMain() {
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
   const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi đáp']];
   m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <span class="row">${UI.tab === 'view' && !UI.editing && v && !RO() ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa nhanh" title="Sửa nhanh">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
+      <span class="row">${UI.tab === 'view' && !UI.editing && v && !RO() ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa nhanh" title="Sửa nhanh">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}${UI.tab === 'view' && !UI.editing && v ? `<button class="btn sm ico" data-act="pdf" aria-label="Xuất PDF" title="Xuất PDF">${icoSvg('download')}</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
       <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}"><span class="ti">${ic}</span>${l}</button>`).join('')}</div></div>
     <div class="body" id="body">${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
   m.scrollTop = sc;
@@ -914,6 +915,184 @@ function openSettingsEdit() {
   };
   $('#sSearch').oninput = drawModels;
   $('#sList').onclick = e => { const d = e.target.closest('[data-m]'); if (d) { $('#sModel').value = d.dataset.m; drawModels(); } };
+}
+
+/* ============ Xuất PDF ============ */
+/* Thư viện + font chỉ được tải khi bấm Xuất (jsDelivr), sau đó service worker giữ lại để dùng offline. */
+const PDF_JS = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
+const PDF_FONT = f => 'https://cdn.jsdelivr.net/gh/google/fonts@1cfe4cb468a703a247ca2d02410f80841b496218/ofl/bevietnampro/BeVietnamPro-' + f + '.ttf';
+const PDF_OPTS = [['img', 'Ảnh'], ['info', 'Thông tin'], ['ing', 'Nguyên liệu'], ['pct', '% theo tổng'], ['steps', 'Cách làm'], ['notes', 'Ghi chú'], ['price', 'Giá'], ['hist', 'Lịch sử phiên bản']];
+const PDFP = (() => { try { return Object.assign({ img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf') || '{}')); } catch (e) { return { img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }; } })();
+let pdfLib = null;
+async function pdfLoad() {
+  if (pdfLib) return pdfLib;
+  const get = (u, t) => fetch(u).then(r => { if (!r.ok) throw new Error('pdf'); return r[t](); });
+  let js, reg, bold;
+  try { [js, reg, bold] = await Promise.all([get(PDF_JS, 'text'), get(PDF_FONT('Regular'), 'arrayBuffer'), get(PDF_FONT('Bold'), 'arrayBuffer')]); }
+  catch (e) { throw new Error('Cần mạng ở lần xuất đầu tiên để tải bộ tạo PDF'); }
+  if (!window.jspdf) { const s = document.createElement('script'); s.textContent = js; document.head.appendChild(s); }
+  const b64 = buf => { const u = new Uint8Array(buf); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); };
+  return pdfLib = { jsPDF: window.jspdf.jsPDF, reg: b64(reg), bold: b64(bold) };
+}
+/* cắt ảnh theo khung w:h (cover) và trả về JPEG dataURL; lỗi/CORS thì null */
+function pdfImg(im, w, h) {
+  return new Promise(res => {
+    const src = imgSrc(im); if (!src) return res(null);
+    const img = new Image(); img.crossOrigin = 'anonymous'; let done = false; const end = v => { if (!done) { done = true; res(v); } };
+    img.onload = () => { try { const k = 3, c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const x = c.getContext('2d'), sc = Math.max(c.width / img.naturalWidth, c.height / img.naturalHeight), iw = img.naturalWidth * sc, ih = img.naturalHeight * sc; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); end(c.toDataURL('image/jpeg', 0.85)); } catch (e) { end(null); } };
+    img.onerror = () => end(null); setTimeout(() => end(null), 8000); img.src = src;
+  });
+}
+async function pdfBuild(items, o) {
+  const L = await pdfLoad(), doc = new L.jsPDF({ unit: 'pt', format: 'a4', compress: true });
+  doc.addFileToVFS('BVP-R.ttf', L.reg); doc.addFont('BVP-R.ttf', 'BVP', 'normal'); doc.addFileToVFS('BVP-B.ttf', L.bold); doc.addFont('BVP-B.ttf', 'BVP', 'bold');
+  const W = 595.28, H = 841.89, M = 52, CW = W - 2 * M, TOP = 56, BOT = H - 62;
+  const INK = [43, 36, 32], MUT = [122, 110, 101], ACC = [196, 87, 43], BEI = [250, 246, 240], BE2 = [246, 230, 219], LN = [232, 223, 213];
+  let y = TOP, curName = '';
+  const T = s => String(s ?? '').normalize('NFC').replace(/[\u00a0\u202f]/g, ' ');
+  const font = (b, sz, col) => { doc.setFont('BVP', b ? 'bold' : 'normal'); doc.setFontSize(sz); doc.setTextColor(...(col || INK)); };
+  const wrap = (s, w) => doc.splitTextToSize(T(s), w);
+  const fill = c => doc.setFillColor(...c), stroke = c => { doc.setDrawColor(...c); doc.setLineWidth(.6); };
+  const contHead = () => { if (!curName) return; font(0, 8.5, MUT); doc.text(T(curName), M, TOP - 8); stroke(LN); doc.line(M, TOP - 2, W - M, TOP - 2); y = TOP + 12; };
+  const newPage = () => { doc.addPage(); y = TOP; contHead(); };
+  const need = h => { if (y + h > BOT) newPage(); };
+  const h2 = t => { need(54); y += 12; font(1, 13, ACC); doc.text(T(t), M, y + 11); y += 20; stroke(LN); doc.line(M, y, W - M, y); y += 10; };
+  const money = n => T(fmtMoney(n));
+  const stepsOf = v => String(v.steps || '').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
+  const nToc = items.length >= 3 ? Math.ceil(items.length / 28) : 0, starts = [];
+  for (let i = 1; i < nToc; i++) doc.addPage();
+
+  for (let n = 0; n < items.length; n++) {
+    const { r, v } = items[n];
+    if (n > 0 || nToc) doc.addPage();
+    starts.push(doc.getNumberOfPages()); y = TOP; curName = '';
+    const st = stats(v.ings), yq = parseQty(v.yield?.qty), un = v.yield?.unit || 'phần';
+    // Tiêu đề
+    fill(ACC); doc.roundedRect(M, y, 34, 3.5, 1.7, 1.7, 'F'); y += 20;
+    font(1, 25, INK); wrap(r.name, CW).forEach(l => { doc.text(l, M, y + 18); y += 31; });
+    curName = r.name; y += 2;
+    // Dải thông tin
+    if (o.info) {
+      const cells = [['NHÓM', r.category || 'Chưa phân nhóm'], ['SẢN LƯỢNG', yq ? fmtQty(yq) + ' ' + un : ''], ['PHIÊN BẢN', 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)')], ['NGÀY', fmtDay(v.createdAt)]].filter(c => c[1]);
+      if (cells.length) {
+        const h = 46, cw = CW / cells.length; need(h + 14); fill(BEI); stroke(LN); doc.roundedRect(M, y, CW, h, 8, 8, 'FD');
+        cells.forEach((c, i) => { const x = M + i * cw + 14; font(1, 7, MUT); doc.text(T(c[0]), x, y + 17, { charSpace: .6 }); font(1, 11, INK); doc.text(wrap(c[1], cw - 22)[0], x, y + 33); if (i) { stroke(LN); doc.line(M + i * cw, y + 10, M + i * cw, y + h - 10); } });
+        y += h + 10;
+        if (r.tags?.length) { font(0, 9, ACC); const tl = wrap(r.tags.map(t => '#' + t).join('   '), CW); doc.text(tl[0], M, y + 8); y += 18; }
+      }
+    }
+    // Ảnh bìa
+    const cv = o.img ? coverOf(r) : null;
+    if (cv) {
+      const ih = 205, data = await pdfImg(cv, CW, ih);
+      if (data) { need(ih + 16); doc.saveGraphicsState(); doc.roundedRect(M, y, CW, ih, 12, 12, null); doc.clip(); doc.discardPath(); doc.addImage(data, 'JPEG', M, y, CW, ih); doc.restoreGraphicsState(); stroke(LN); doc.roundedRect(M, y, CW, ih, 12, 12, 'S'); y += ih + 14; }
+    }
+    // Nguyên liệu
+    if (o.ing && st.rows.length) {
+      h2('Nguyên liệu');
+      const cost = o.price && st.hasCost, pct = o.pct && st.tot > 0, costW = cost ? 84 : 0, pctW = pct ? 56 : 0, qtyW = 98;
+      const R = W - M - 12, costR = R, pctR = costR - costW, qtyR = pctR - pctW, nameX = M + 12, nameW = qtyR - qtyW - nameX - 6;
+      const head = () => { need(34); fill(BEI); doc.roundedRect(M, y, CW, 22, 6, 6, 'F'); font(1, 7.5, MUT); doc.text('NGUYÊN LIỆU', nameX, y + 14, { charSpace: .5 }); doc.text('SỐ LƯỢNG', qtyR, y + 14, { align: 'right', charSpace: .5 }); if (pct) doc.text('% TỔNG', pctR, y + 14, { align: 'right', charSpace: .5 }); if (cost) doc.text('CHI PHÍ', costR, y + 14, { align: 'right', charSpace: .5 }); y += 26; };
+      head();
+      st.rows.forEach(x => {
+        font(1, 10.5, INK); const nl = wrap(x.i.name || '-', nameW); font(0, 8.5, MUT); const nt = x.i.note ? wrap(x.i.note, nameW) : [], rh = nl.length * 14 + nt.length * 11 + 10;
+        if (y + rh > BOT) { newPage(); head(); }
+        font(1, 10.5, INK); nl.forEach((l, i) => doc.text(l, nameX, y + 11 + i * 14));
+        font(0, 8.5, MUT); nt.forEach((l, i) => doc.text(l, nameX, y + 11 + nl.length * 14 + i * 11 - 2));
+        font(0, 10.5, INK); doc.text(T(x.q == null ? '' : fmtQty(x.q) + ' ' + (x.i.unit || '')).trim() || '-', qtyR, y + 11, { align: 'right' });
+        if (pct) { font(0, 10, MUT); doc.text(x.pct != null ? T(fmtQty(x.pct)) + '%' : '', pctR, y + 11, { align: 'right' }); }
+        if (cost) { font(0, 10.5, INK); doc.text(x.c != null ? money(x.c) : '', costR, y + 11, { align: 'right' }); }
+        y += rh; stroke(LN); doc.line(M, y - 3, W - M, y - 3);
+      });
+      if (pct || cost) { need(28); font(1, 10.5, INK); doc.text('Tổng', nameX, y + 14); if (pct) { font(0, 10, MUT); doc.text(T(fmtTot(st.tot)), pctR, y + 14, { align: 'right' }); } if (cost) { font(1, 10.5, INK); doc.text(money(st.cost), costR, y + 14, { align: 'right' }); } y += 24; }
+      y += 4;
+    }
+    // Giá
+    if (o.price && st.hasCost) {
+      const h = 52; need(h + 20); y += 6; fill(BE2); doc.roundedRect(M, y, CW, h, 8, 8, 'F');
+      const cells = [['CHI PHÍ CẢ MẺ', money(st.cost) + (st.est ? ' (ước tính)' : '')]]; if (yq) cells.push(['1 ' + un.toUpperCase(), money(st.cost / yq)]);
+      cells.forEach((c, i) => { const x = M + 16 + i * (CW / 2); font(1, 7, MUT); doc.text(T(c[0]), x, y + 19, { charSpace: .6 }); font(1, 14, ACC); doc.text(T(c[1]), x, y + 39); });
+      y += h + 8; if (st.missing.length) { font(0, 8.5, MUT); wrap('Chưa có giá: ' + st.missing.join(', '), CW).forEach(l => { need(12); doc.text(l, M, y + 8); y += 12; }); }
+    }
+    // Cách làm
+    const steps = o.steps ? stepsOf(v) : [];
+    if (steps.length) {
+      h2('Cách làm');
+      steps.forEach((s, i) => {
+        font(0, 10.5, INK); const ls = wrap(s, CW - 32); need(Math.min(ls.length, 2) * 15 + 10);
+        fill(ACC); doc.circle(M + 10, y + 8, 10, 'F'); font(1, 9.5, [255, 255, 255]); doc.text(String(i + 1), M + 10, y + 11.3, { align: 'center' });
+        font(0, 10.5, INK); ls.forEach((l, k) => { if (k) need(15); doc.text(l, M + 32, y + 12); y += 15; }); y += 9;
+      });
+    }
+    // Ghi chú
+    if (o.notes && (v.notes || '').trim()) {
+      h2('Ghi chú'); font(0, 10, INK); let ls = wrap(v.notes, CW - 30);
+      while (ls.length) {
+        const room = Math.floor((BOT - y - 24) / 14.5); if (room < 2) { newPage(); continue; }
+        const part = ls.splice(0, room), bh = part.length * 14.5 + 20; fill(BEI); doc.roundedRect(M, y, CW, bh, 8, 8, 'F'); fill(ACC); doc.roundedRect(M, y + 6, 3, bh - 12, 1.5, 1.5, 'F');
+        font(0, 10, INK); part.forEach((l, i) => doc.text(l, M + 16, y + 20 + i * 14.5)); y += bh + 8; if (ls.length) newPage();
+      }
+    }
+    // Lịch sử
+    if (o.hist) {
+      const vs = [...r.versions].filter(x => !x.archived).sort((a, b) => b.no - a.no);
+      if (vs.length) {
+        h2('Lịch sử phiên bản');
+        vs.forEach(x => {
+          const prev = r.versions.filter(p => p.no < x.no && !p.archived).sort((a, b) => b.no - a.no)[0], cm = prev ? compareVersions(prev, x) : null;
+          const txt = [x.changeNote, cm ? (cm.changed ? `Đổi ${cm.ing.filter(i => i.st !== 'same').length} nguyên liệu, ${cm.steps.filter(s => s.t !== 'same').length} bước` + (cm.yieldChg ? ', sản lượng' : '') : 'Không đổi so với bản trước') : ''].filter(Boolean).join(' · ');
+          font(0, 9.5, INK); const ls = wrap(txt || '-', CW - 130), rh = Math.max(1, ls.length) * 13 + 9; need(rh);
+          font(1, 10, ACC); doc.text('v' + x.no, M + 4, y + 11); font(0, 9.5, MUT); doc.text(T(fmtDay(x.createdAt)), M + 40, y + 11);
+          font(0, 9.5, INK); ls.forEach((l, i) => doc.text(l, M + 120, y + 11 + i * 13)); y += rh; stroke(LN); doc.line(M, y - 3, W - M, y - 3);
+        });
+      }
+    }
+  }
+  // Mục lục
+  if (nToc) {
+    for (let p = 0; p < nToc; p++) {
+      doc.setPage(p + 1); y = TOP; if (!p) { fill(ACC); doc.roundedRect(M, y, 34, 3.5, 1.7, 1.7, 'F'); y += 20; font(1, 25, INK); doc.text('Mục lục', M, y + 18); y += 50; }
+      items.slice(p * 28, p * 28 + 28).forEach((it, k) => { const i = p * 28 + k; font(1, 11, INK); { const nl = wrap(it.r.name, CW - 190); doc.text(nl[0] + (nl.length > 1 ? '…' : ''), M + 4, y + 12); } font(0, 9.5, MUT); doc.text(wrap(it.r.category || '', 130)[0] || '', M + CW - 70, y + 12, { align: 'right' }); font(1, 11, ACC); doc.text(String(starts[i]), W - M, y + 12, { align: 'right' }); doc.link(M, y, CW, 22, { pageNumber: starts[i] }); y += 26; stroke(LN); doc.line(M, y - 5, W - M, y - 5); });
+    }
+  }
+  // Chân trang
+  const N = doc.getNumberOfPages(), today = T(fmtDay(Date.now()));
+  for (let i = 1; i <= N; i++) { doc.setPage(i); stroke(LN); doc.line(M, H - 44, W - M, H - 44); font(1, 8, ACC); doc.text('Ví công thức', M, H - 30); font(0, 8, MUT); doc.text('recipebook.bube-shop.com', M + 62, H - 30); doc.text('Xuất ngày ' + today, W / 2 + 40, H - 30, { align: 'center' }); doc.text(`Trang ${i} / ${N}`, W - M, H - 30, { align: 'right' }); }
+  doc.setProperties({ title: items.length === 1 ? T(items[0].r.name) : 'Ví công thức', creator: 'Ví công thức' });
+  return doc.output('blob');
+}
+const pdfName = items => (items.length === 1 ? items[0].r.name : items.length + ' công thức').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + ' - Ví công thức.pdf';
+function pdfDeliver(blob, name) {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  if (!ios) { dl(); closeModal(); toast('Đã tạo PDF'); return; }
+  modal(`<h2>PDF đã sẵn sàng</h2><div class="sm mut" style="margin-bottom:12px;overflow-wrap:anywhere">${esc(name)}</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="mmClose">Đóng</button><button class="btn pri" id="pdfShare">Chia sẻ / Lưu</button></div>`);
+  $('#pdfShare').onclick = async () => {
+    const f = new File([blob], name, { type: 'application/pdf' });
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); closeModal(); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    dl();
+  };
+}
+function pdfOpen(multi) {
+  const r = cur(), list = multi ? S.recipes.filter(x => !x.archived && x.versions.length).sort((a, b) => b.updatedAt - a.updatedAt) : [r];
+  if (!list.length || (!multi && !r?.versions.length)) return toast('Chưa có công thức để xuất');
+  const vs = multi ? '' : [...r.versions].filter(v => !v.archived).sort((a, b) => b.no - a.no), cv = multi ? null : viewedV(r);
+  modal(`<h2>Xuất PDF</h2>
+    ${multi ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pdfAll" checked><b>Tất cả (${list.length})</b></label><div class="pdfl">${list.map(x => `<label class="sm"><input type="checkbox" data-pid="${x.id}" checked> <span>${esc(x.name)}</span></label>`).join('')}</div>` : ''}
+    <div class="pdfo">${PDF_OPTS.map(([k, l]) => `<label class="sm"><input type="checkbox" data-o="${k}"${PDFP[k] ? ' checked' : ''}> ${l}</label>`).join('')}</div>
+    ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${v.id === r.mainId ? ' · đang dùng' : ''}</option>`).join('')}</select>`}
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" id="pdfGo">Xuất</button></div>`);
+  const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => c.checked = all.checked);
+  $('#pdfGo').onclick = async () => {
+    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); try { localStorage.setItem('rn-pdf', JSON.stringify(PDFP)); } catch (e) {}
+    const ids = multi ? [...document.querySelectorAll('[data-pid]:checked')].map(c => c.dataset.pid) : [r.id];
+    const items = list.filter(x => ids.includes(x.id)).map(x => ({ r: x, v: multi ? mainV(x) : (x.versions.find(v => v.id === $('#pdfVer').value) || mainV(x)) }));
+    if (!items.length) return toast('Chọn ít nhất một công thức');
+    if (!PDF_OPTS.some(([k]) => PDFP[k])) return toast('Chọn ít nhất một mục');
+    const b = $('#pdfGo'); b.disabled = true; b.textContent = 'Đang tạo…';
+    try { pdfDeliver(await pdfBuild(items, PDFP), pdfName(items)); }
+    catch (e) { b.disabled = false; b.textContent = 'Xuất'; toast(e.message || 'Chưa tạo được PDF'); }
+  };
 }
 
 /* ============ Sao lưu ============ */
@@ -1252,6 +1431,8 @@ const ACT = {
   account: openAccount,
   gconnect: () => syncNow(true),
   filter: d => { UI.filter = d.id; renderMain(); },
+  pdf: () => pdfOpen(false),
+  pdfList: () => pdfOpen(true),
   vwSet: d => { VW[d.k] = d.id; vwSave(); renderMain(); },
   gToggle: d => { const k = d.id || '\u0000'; UI.gOpen[k] = !UI.gOpen[k]; renderMain(); },
   catNew: () => catNewOpen(false),

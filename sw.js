@@ -3,7 +3,7 @@
  * - Tệp tĩnh (icon, manifest): lấy từ bộ nhớ đệm trước.
  * - Lời gọi OpenRouter (khác nguồn) không bị chặn hay lưu lại.
  * Đổi CACHE khi thay danh sách SHELL. */
-const CACHE = 'vi-cong-thuc-v26';
+const CACHE = 'vi-cong-thuc-v27';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'config.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
-  if (u.origin !== location.origin) return;
+  if (u.origin !== location.origin && u.hostname !== 'cdn.jsdelivr.net') return; /* thư viện PDF + font: lưu lại để xuất PDF được cả khi offline */
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put('index.html', cp)); return res; })
       .catch(() => caches.match('index.html').then(h => h || caches.match('./'))));
