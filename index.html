@@ -304,11 +304,15 @@ a{color:var(--acc-d)}
   .agh{padding-top:10px}
 }
 @media (max-width:560px){.rgrid{grid-template-columns:1fr}.cover{aspect-ratio:16/9}}
-.vtog{display:flex;gap:2px;margin-left:auto;background:#f3ede6;padding:3px;border-radius:12px;flex:none}
+.catv{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catr.ed{flex-wrap:wrap}.catr.ed>input{flex:1 1 100%}.catr .cb{display:flex;align-items:center;gap:6px;flex:1 1 100%}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.kv:last-of-type{border-bottom:0}.kv b{min-width:0;overflow-wrap:anywhere;text-align:right;font-weight:600}
+.kvb{padding:9px 0}.kvb .sm{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.vtog{display:flex;gap:2px;background:#f3ede6;padding:3px;border-radius:12px;flex:none}
 .vtog button{width:34px;min-height:32px;border:0;background:transparent;color:var(--mut);border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0}
 .vtog button .i{width:18px;height:18px}
 .vtog button.on{background:#fff;color:var(--acc);box-shadow:0 1px 2px rgba(60,40,20,.12)}
-.fbar{display:flex;align-items:center;gap:8px;margin-top:12px}.fbar .filters{margin:0;min-width:0}
+.fbar{display:flex;align-items:center;gap:8px;margin-top:12px}.filters+.vtog{margin-left:auto}.fbar .filters{margin:0;min-width:0}
 .rrows{display:flex;flex-direction:column;gap:6px}
 .rrows .item,.grow{display:flex;flex-direction:row;align-items:center;gap:12px;padding:8px 12px;min-height:56px;background:#fff;border:1px solid var(--line);border-radius:12px}
 .rrows .item:hover,.grow:hover{border-color:#ecc9b6;background:#fffaf5}
@@ -321,7 +325,7 @@ a{color:var(--acc-d)}
 .grow{cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}.grow b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grow .i{width:18px;height:18px;color:var(--mut);flex:none;transition:transform .15s}.grow.open .i.ch{transform:rotate(90deg)}
 .gbody{padding:6px 0 10px 12px}.gbody .rgrid{gap:10px}
-@media (max-width:560px){.fbar{flex-wrap:wrap;gap:8px 6px}.fbar .filters{flex:1 1 100%}.vtog{margin-left:0}.filters+.vtog{margin-left:auto}.gbody{padding-left:6px}}
+@media (max-width:560px){.fbar{flex-wrap:wrap;gap:8px 6px}.fbar .filters{flex:1 1 100%}.filters+.vtog{margin-left:auto}.gbody{padding-left:6px}}
 
 /* ===== rà UI/UX ===== */
 .mo,.mob,.side-brand{display:none}
@@ -344,7 +348,7 @@ a.btn.pri{color:#fff}
 textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;padding:12px 14px;resize:none}
 @media (max-width:820px){textarea.ai-in{min-height:110px}}
 .grid th,.grid td{border:1px solid var(--line)}.grid th{background:#faf6f0;position:sticky;top:0}
-.grid td.num{text-align:right}.grid td:first-child{min-width:150px}.grid .tag{white-space:nowrap}
+.grid td.ac{width:44px;text-align:center;padding:2px}.grid td.num{text-align:right}.grid td:first-child{min-width:150px}.grid .tag{white-space:nowrap}
 @media (max-width:820px){.grid th,.grid td{padding:8px 6px;font-size:14px}}
 /* khung trang căn giữa (desktop) */
 @media (min-width:821px){
@@ -365,11 +369,11 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 .ttl .xs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn.ico{min-width:38px;padding:0 8px;justify-content:center}
 .head .tabs{margin-top:6px}
-.head{padding-top:12px}
+.head{padding-top:4px}
 .actions{margin:10px 0}
 .gal{margin:0 0 10px;flex-wrap:nowrap;overflow-x:auto}.gal .th{flex:none;width:76px;height:76px}
 .cmeta{margin-bottom:8px;align-items:center}.scl{display:flex;gap:4px}.scl .btn{min-width:36px;padding:0 6px}
-@media (max-width:820px){.actions .btn{white-space:nowrap}.head{padding-top:calc(8px + env(safe-area-inset-top))}.ttl h2{font-size:18px}.body{padding-top:10px}.actions .btn.ico{flex:none;width:42px}}
+@media (max-width:820px){.actions .btn{white-space:nowrap}.head{padding-top:calc(4px + env(safe-area-inset-top))}.ttl h2{font-size:18px}.body{padding-top:10px}.actions .btn.ico{flex:none;width:42px}}
 @media (max-width:820px){.grid th,.grid td{padding:6px 4px;font-size:12.5px}.grid td:first-child{min-width:84px}.grid .tag{font-size:10px;padding:1px 5px;display:block;width:fit-content;margin-top:2px}.grid th{white-space:normal;line-height:1.2}}
 .mm{display:flex;flex-direction:column;gap:8px}.mm .btn{justify-content:flex-start;min-height:48px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chips .chip{flex:none;white-space:nowrap}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -378,7 +382,7 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 .wsb{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;margin-left:6px;line-height:34px;padding-top:0;padding-bottom:0}.wsb .chev{opacity:.6}
 .wsl{display:flex;flex-direction:column;gap:6px}.wsi{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}.wsi.on{border-color:var(--acc);background:var(--acc2)}.wsn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){.top h1{font-size:16px}}
-.mems{display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow:auto}.mem{display:flex;align-items:center;gap:8px;min-height:40px}.mem select{width:auto;min-height:36px}
+.mems{display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow:auto}.mem{display:flex;align-items:center;gap:8px;min-height:40px}.mem select{width:auto;min-height:36px}.mem.ed{flex-wrap:wrap}.mem.ed .wsn{flex:1 1 100%}.mem.ed .btn.pri{margin-left:auto}
 #wsMem .row select{width:auto;min-height:40px}
 body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="edit"],body.ro [data-act="barOpen"],body.ro [data-act="addMat"]{display:none!important}
 </style>
@@ -847,13 +851,39 @@ async function sendAI(text, extra) {
 }
 
 /* ============ Hộp thoại ============ */
-function modal(html) { $('#modal').innerHTML = `<div class="modal-bg" data-act="closeModal" data-bg="1"><div class="modal">${html}</div></div>`; }
-function closeModal() { $('#modal').innerHTML = ''; }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#modal').firstChild) closeModal(); else if (UI.ag.open) agentOpen(false); } });
+let MD = null;
+function modal(html) { MD = null; $('#modal').innerHTML = `<div class="modal-bg" data-act="closeModal" data-bg="1"><div class="modal">${html}</div></div>`; }
+function closeModal() { MD = null; $('#modal').innerHTML = ''; }
+function askLeave() {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'modal-bg'; d.style.zIndex = 60;
+    d.innerHTML = '<div class="modal"><h2>Có thay đổi chưa lưu</h2><div class="row" style="justify-content:flex-end"><button class="btn" data-a="keep">Tiếp tục sửa</button><button class="btn danger" data-a="drop">Bỏ</button><button class="btn pri" data-a="save">Lưu</button></div></div>';
+    d.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; d.remove(); res(b.dataset.a); };
+    $('#modal').appendChild(d);
+  });
+}
+async function tryClose() { if (MD && MD.dirty()) { const a = await askLeave(); if (a === 'keep') return; if (a === 'save') { await MD.save(); return; } } closeModal(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#modal').firstChild) { if ($('#modal').children.length === 1) tryClose(); } else if (UI.ag.open) agentOpen(false); } });
 function confirmBox(title, msg, ok = 'Đồng ý', danger = false) {
   return new Promise(res => { modal(`<h2>${esc(title)}</h2><p>${msg}</p><div class="row" style="justify-content:flex-end"><button class="btn" id="cNo">Huỷ</button><button class="btn ${danger ? 'danger' : 'pri'}" id="cYes">${esc(ok)}</button></div>`); $('#cNo').onclick = () => { closeModal(); res(false); }; $('#cYes').onclick = () => { closeModal(); res(true); }; });
 }
-function openSettings() {
+function openSettings(edit) {
+  if (edit || !ST.apiKey) return openSettingsEdit();
+  const k = ST.apiKey, mask = k.length > 10 ? k.slice(0, 6) + '…' + k.slice(-4) : '••••••';
+  modal(`<h2>⚙ Cài đặt AI</h2>
+  <div class="kv"><span class="mut sm">Khoá OpenRouter</span><b>${esc(mask)}</b></div>
+  <div class="kv"><span class="mut sm">Mô hình</span><b>${esc(ST.model)}</b></div>
+  <div class="kv"><span class="mut sm">Tìm trên mạng</span><b>${ST.web !== false ? 'Bật' : 'Tắt'}</b></div>
+  <div class="kvb"><span class="mut sm">Giới thiệu</span><div class="sm">${esc(ST.about || '-')}</div></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="sTest">Kiểm tra kết nối</button><span class="sm" id="sMsg"></span><span class="sp"></span><button class="btn" id="sCancel">Đóng</button><button class="btn pri" id="sEdit">Sửa</button></div>`);
+  $('#sCancel').onclick = closeModal; $('#sEdit').onclick = () => openSettings(true); $('#sTest').onclick = apiKeyTest;
+}
+async function apiKeyTest() {
+  const m = $('#sMsg'); m.style.color = ''; m.textContent = 'Đang kiểm tra…';
+  try { const res = await fetch('https://openrouter.ai/api/v1/auth/key', { headers: { Authorization: 'Bearer ' + ST.apiKey } }); if (!res.ok) throw await apiErr(res); const d = (await res.json()).data || {}; m.style.color = 'var(--ok)'; m.textContent = `✓ Kết nối được. Đã dùng ${(d.usage ?? 0).toFixed(3)} $${d.limit != null ? ' / hạn mức ' + d.limit + ' $' : ''}`; }
+  catch (e) { m.style.color = 'var(--bad)'; m.textContent = '✗ ' + friendly(e); }
+}
+function openSettingsEdit() {
   modal(`<h2>⚙ Cài đặt AI</h2>
   <label class="sm"><b>Khoá OpenRouter</b></label>
   <input type="password" id="sKey" value="${esc(ST.apiKey)}" placeholder="sk-or-..." autocomplete="off">
@@ -864,15 +894,13 @@ function openSettings() {
   <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="sWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm trên mạng</b></span></label>
   <label class="sm" style="display:block;margin-top:14px"><b>Giới thiệu ngắn về bạn / cửa hàng</b></label>
   <textarea id="sAbout" style="min-height:70px">${esc(ST.about)}</textarea>
-  <div class="row" style="margin-top:14px"><button class="btn" id="sTest">Kiểm tra kết nối</button><span class="sm" id="sMsg"></span><span class="sp"></span><button class="btn" id="sCancel">Đóng</button><button class="btn pri" id="sSave">Lưu</button></div>`);
+  <div class="row" style="margin-top:14px"><button class="btn" id="sTest">Kiểm tra kết nối</button><span class="sm" id="sMsg"></span><span class="sp"></span><button class="btn" id="sCancel">Huỷ</button><button class="btn pri" id="sSave">Lưu</button></div>`);
   const readForm = () => { ST.apiKey = $('#sKey').value.trim(); ST.model = $('#sModel').value.trim() || DEF_MODEL; ST.about = $('#sAbout').value.trim(); ST.web = $('#sWeb').checked; saveSettings(); };
-  $('#sCancel').onclick = closeModal;
-  $('#sSave').onclick = () => { readForm(); closeModal(); render(); agDraw(); toast('Đã lưu cài đặt'); };
-  $('#sTest').onclick = async () => {
-    readForm(); const m = $('#sMsg'); m.textContent = 'Đang kiểm tra…';
-    try { const res = await fetch('https://openrouter.ai/api/v1/auth/key', { headers: { Authorization: 'Bearer ' + ST.apiKey } }); if (!res.ok) throw await apiErr(res); const d = (await res.json()).data || {}; m.style.color = 'var(--ok)'; m.textContent = `✓ Kết nối được. Đã dùng ${(d.usage ?? 0).toFixed(3)} $${d.limit != null ? ' / hạn mức ' + d.limit + ' $' : ''}`; }
-    catch (e) { m.style.color = 'var(--bad)'; m.textContent = '✗ ' + friendly(e); }
-  };
+  const hadKey = !!ST.apiKey, snapS = () => [$('#sKey').value.trim(), $('#sModel').value.trim(), $('#sAbout').value.trim(), $('#sWeb').checked].join('|'), s0 = snapS();
+  MD = { dirty: () => snapS() !== s0, save: () => $('#sSave').click() };
+  $('#sCancel').onclick = () => hadKey ? openSettings(false) : closeModal();
+  $('#sSave').onclick = () => { readForm(); render(); agDraw(); toast('Đã lưu cài đặt'); ST.apiKey ? openSettings(false) : closeModal(); };
+  $('#sTest').onclick = () => { readForm(); apiKeyTest(); };
   const drawModels = () => {
     const q = norm($('#sSearch').value), list = (UI.models || []).filter(m => !q || norm(m.id + ' ' + m.name).includes(q) || (q === 'free' && m.free)).slice(0, 80);
     $('#sList').innerHTML = list.map(m => `<div data-m="${esc(m.id)}" class="${m.id === $('#sModel').value ? 'on' : ''}"><b>${esc(m.name)}</b> ${m.free ? '<span class="tag main">Miễn phí</span>' : ''}<br><span class="xs mut">${esc(m.id)}${m.free ? '' : ` · ${m.pin}$ vào / ${m.pout}$ ra mỗi 1 triệu từ`}</span></div>`).join('') || '<div class="mut">Không thấy.</div>';
@@ -997,8 +1025,8 @@ function unpricedList() {
 function matConv(m) { const o = []; if (m.perG) o.push(`1 ${esc(m.unit)} ≈ ${fmtQty(m.perG)} g`); if (m.dens) o.push(`1 ml ≈ ${fmtQty(m.dens)} g`); if (m.pieces) o.push(`1 ${esc(m.pieces.unit)} ≈ ${fmtQty(m.pieces.g)} g`); return o.join(', '); }
 function matRowsHtml() {
   const q = norm(UI.mq), list = S.materials.filter(m => !q || norm(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  if (!list.length) return `<tr><td colspan="7" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào'}</td></tr>`;
-  return list.map(m => { const n = matUsage(m); return `<tr data-act="matEdit" data-id="${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num">${m.price != null ? fmtMoney(m.price).replace(' đ', '') : ''}</td><td>${esc(m.unit || '')}</td><td class="num"><b>${m.ppb != null ? fmtSmall(m.ppb) : ''}</b></td><td>${esc(m.base || '')}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n || ''}</td></tr>`; }).join('');
+  if (!list.length) return `<tr><td colspan="8" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào'}</td></tr>`;
+  return list.map(m => { const n = matUsage(m); return `<tr><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num">${m.price != null ? fmtMoney(m.price).replace(' đ', '') : ''}</td><td>${esc(m.unit || '')}</td><td class="num"><b>${m.ppb != null ? fmtSmall(m.ppb) : ''}</b></td><td>${esc(m.base || '')}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n || ''}</td><td class="ac">${RO() ? '' : `<button class="btn sm ico" data-act="matEdit" data-id="${m.id}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</td></tr>`; }).join('');
 }
 /* ============ Nhóm món ============ */
 const catByName = n => (S.cats || []).find(c => norm(c.name) === norm(n));
@@ -1014,23 +1042,33 @@ const catHint = () => S.cats?.length ? `\nNhóm món hiện có: ${catList().map
 function catChanged() { save(); renderMain(); renderSide(); }
 function catRename(id, name) {
   const c = (S.cats || []).find(x => x.id === id); name = String(name || '').trim().slice(0, 40); if (!c || RO()) return;
-  if (!name) { toast('Nhập tên nhóm'); return renderMain(); }
-  const o = catByName(name); if (o && o !== c) { toast('Tên này đã có'); return renderMain(); }
-  if (name === c.name) return;
+  if (!name) { toast('Nhập tên nhóm'); return false; }
+  const o = catByName(name); if (o && o !== c) { toast('Tên này đã có'); return false; }
+  if (name === c.name) return true;
   const old = c.name; c.name = name; c.updatedAt = Date.now();
   S.recipes.forEach(r => { if (norm(r.category) === norm(old)) { r.category = name; r.updatedAt = Date.now(); } });
-  if (UI.cat && norm(UI.cat) === norm(old)) UI.cat = name; catChanged();
+  if (UI.cat && norm(UI.cat) === norm(old)) UI.cat = name; catChanged(); return true;
+}
+async function catLeave() {
+  if (!UI.catEdit) return true;
+  const c = (S.cats || []).find(x => x.id === UI.catEdit), v = $('#catEditIn')?.value ?? UI.catDraft;
+  if (!c || v == null || v.trim() === c.name) { UI.catEdit = null; UI.catDraft = null; return true; }
+  const a = await askLeave(); if (a === 'keep') return false;
+  if (a === 'save' && catRename(c.id, v) === false) return false;
+  UI.catEdit = null; UI.catDraft = null; return true;
 }
 function catApplyDelete(c, target) {
   S.recipes.forEach(r => { if (norm(r.category) === norm(c.name)) { r.category = target || ''; r.updatedAt = Date.now(); } });
   S.cats = S.cats.filter(x => x !== c); S.meta.deleted = S.meta.deleted || {}; S.meta.deleted['c' + c.id] = Date.now();
-  if (UI.cat && norm(UI.cat) === norm(c.name)) UI.cat = ''; closeModal(); catChanged();
+  if (UI.cat && norm(UI.cat) === norm(c.name)) UI.cat = ''; UI.catEdit = null; UI.catDraft = null; closeModal(); catChanged();
 }
 function catsPageHtml() {
   const ro = RO(), L = catList();
-  return `<div class="head"><div class="row"><h2 class="sp">🏷 Nhóm món</h2></div></div>
-  <div class="body">${ro ? '' : '<div class="row" style="margin-bottom:12px"><input id="catNew" class="sp" placeholder="Nhóm mới" maxlength="40" autocomplete="off"><button class="btn pri" data-act="catAdd">Thêm</button></div>'}
-    <div class="card" style="padding:4px 12px">${L.length ? L.map((c, i) => `<div class="catr"><input class="sp catn" data-f="catName" data-id="${esc(c.id)}" value="${esc(c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"${ro ? ' disabled' : ''}><span class="tag" title="Số món">${catCount(c)}</span>${ro ? '' : `<button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button>`}</div>`).join('') : '<div class="empty sm">Chưa có nhóm nào.</div>'}</div></div>`;
+  const row = (c, i) => UI.catEdit === c.id && !ro
+    ? `<div class="catr ed"><input id="catEditIn" value="${esc(UI.catDraft ?? c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"><div class="cb"><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button><span class="sp"></span><button class="btn sm" data-act="catCancel">Huỷ</button><button class="btn sm pri" data-act="catSave" data-id="${esc(c.id)}">Lưu</button></div></div>`
+    : `<div class="catr"><span class="catv">${esc(c.name)}</span><span class="tag" title="Số món">${catCount(c)}</span>${ro ? '' : `<button class="btn sm ico" data-act="catEdit" data-id="${esc(c.id)}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</div>`;
+  return `<div class="head"><div class="row"><h2 class="sp">🏷 Nhóm món</h2>${ro ? '' : '<button class="btn pri" data-act="catNew">＋ Nhóm mới</button>'}</div></div>
+  <div class="body"><div class="card" style="padding:4px 12px">${L.length ? L.map(row).join('') : '<div class="empty sm">Chưa có nhóm nào.</div>'}</div></div>`;
 }
 const catSelectHtml = (cur, attr) => `<select ${attr}>${['<option value="">Chưa phân loại</option>'].concat(catList().map(c => `<option value="${esc(c.name)}"${norm(c.name) === norm(cur) ? ' selected' : ''}>${esc(c.name)}</option>`)).join('')}${RO() ? '' : '<option value="__new">＋ Nhóm mới</option>'}</select>`;
 function catNewOpen(forEdit) {
@@ -1042,7 +1080,7 @@ function matPageHtml() {
   return `<div class="head"><div class="row"><h2 class="sp mat-h">🧂 Nguyên vật liệu</h2><button class="btn pri" data-act="barOpen" data-id="mat">✨ <span class="hm">Thêm / đổi giá</span><span class="mo">Thêm giá</span></button></div></div>
   <div class="body">${un.length ? `<div class="card" style="background:var(--warn2);border-color:#ecd9a7"><b>Có ${un.length} nguyên liệu trong công thức chưa có giá:</b><div class="row" style="margin-top:8px">${un.map(x => `<button class="chip" data-act="addMat" data-name="${esc(x.name)}" data-unit="${esc(x.unit)}">＋ ${esc(x.name)}</button>`).join('')}</div></div>` : ''}
     <input type="text" placeholder="Tìm nguyên vật liệu…" value="${esc(UI.mq)}" data-f="matsearch" style="margin-bottom:12px">
-    <div class="card" style="padding:4px 8px"><div class="tw"><table class="grid"><thead><tr><th>Tên</th><th class="num">Giá mua (đ)</th><th>Đơn vị mua</th><th class="num">Giá chuẩn (đ)</th><th>Đơn vị chuẩn</th><th class="hm">Quy đổi</th><th class="num hm">Số công thức</th></tr></thead><tbody id="matBody">${matRowsHtml()}</tbody></table></div></div></div>`;
+    <div class="card" style="padding:4px 8px"><div class="tw"><table class="grid"><thead><tr><th>Tên</th><th class="num">Giá mua (đ)</th><th>Đơn vị mua</th><th class="num">Giá chuẩn (đ)</th><th>Đơn vị chuẩn</th><th class="hm">Quy đổi</th><th class="num hm">Số công thức</th><th></th></tr></thead><tbody id="matBody">${matRowsHtml()}</tbody></table></div></div></div>`;
 }
 function openMat(id, preset) {
   const m = id ? S.materials.find(x => x.id === id) : null, v = m || preset || { name: '', unit: 'kg', price: null, perG: null, dens: null, pieces: null, note: '', est: false };
@@ -1068,6 +1106,7 @@ function openMat(id, preset) {
   const cur2 = () => ({ price: parseQty($('#mPrice').value), unit: $('#mUnit').value.trim(), perG: parseQty($('#mPerG').value) || null, dens: parseQty($('#mDens').value) || null, pieces: (parseQty($('#mPcG').value) > 0 && $('#mPcU').value.trim()) ? { unit: $('#mPcU').value.trim(), g: parseQty($('#mPcG').value) } : null });
   const tg = () => { const k = unitInfo($('#mUnit').value).k; $('#mG').style.display = isWV(k) ? 'none' : 'block'; $('#mD').style.display = k === 'v' ? 'block' : 'none'; $('#mP').style.display = isWV(k) ? 'block' : 'none'; $('#mU2').textContent = $('#mUnit').value || 'đơn vị'; const t = normMat({ ...cur2() }); $('#mStd').textContent = t.ppb != null ? fmtPpb(t) : '-'; };
   ['#mUnit', '#mPrice', '#mPerG', '#mDens', '#mPcG', '#mPcU'].forEach(s => $(s).oninput = tg); tg(); $('#mNo').onclick = closeModal;
+  const snap = () => ['#mName', '#mPrice', '#mUnit', '#mPerG', '#mDens', '#mPcG', '#mPcU', '#mNote'].map(x => $(x)?.value).join('|') + $('#mEst').checked, s0 = snap(); MD = { dirty: () => snap() !== s0, save: () => $('#mYes').click() };
   $('#mYes').onclick = () => {
     const name = $('#mName').value.trim(), f = cur2(), note = $('#mNote').value.trim(), est = $('#mEst').checked;
     if (!name) return toast('Hãy nhập tên'); if (f.price == null || f.price < 0) return toast('Hãy nhập giá (chỉ gõ số)'); if (!f.unit) return toast('Hãy nhập đơn vị mua, ví dụ kg');
@@ -1215,18 +1254,21 @@ const ACT = {
   filter: d => { UI.filter = d.id; renderMain(); },
   vwSet: d => { VW[d.k] = d.id; vwSave(); renderMain(); },
   gToggle: d => { const k = d.id || '\u0000'; UI.gOpen[k] = !UI.gOpen[k]; renderMain(); },
-  catAdd: () => { const i = $('#catNew'), n = (i?.value || '').trim(); if (!n) return toast('Nhập tên nhóm'); if (catByName(n)) return toast('Tên này đã có'); catEnsure(n); catChanged(); setTimeout(() => $('#catNew')?.focus(), 30); },
-  catMove: d => { const L = catList(), i = L.findIndex(c => c.id === d.id), j = i + (+d.d); if (i < 0 || j < 0 || j >= L.length) return; L.forEach((c, k) => { c.ord = k + 1; }); const a = L[i], b = L[j]; [a.ord, b.ord] = [b.ord, a.ord]; a.updatedAt = b.updatedAt = Date.now(); catChanged(); },
-  catDel: d => {
+  catNew: () => catNewOpen(false),
+  catEdit: async d => { if (!(await catLeave())) return; UI.catEdit = d.id; UI.catDraft = null; renderMain(); setTimeout(() => { const i = $('#catEditIn'); if (i) { i.focus(); i.select(); } }, 30); },
+  catCancel: () => { UI.catEdit = null; UI.catDraft = null; renderMain(); },
+  catSave: d => { if (catRename(d.id, $('#catEditIn')?.value || '') === false) return; UI.catEdit = null; UI.catDraft = null; renderMain(); },
+  catMove: d => { if (UI.catEdit) UI.catDraft = $('#catEditIn')?.value ?? UI.catDraft; const L = catList(), i = L.findIndex(c => c.id === d.id), j = i + (+d.d); if (i < 0 || j < 0 || j >= L.length) return; L.forEach((c, k) => { c.ord = k + 1; }); const a = L[i], b = L[j]; [a.ord, b.ord] = [b.ord, a.ord]; a.updatedAt = b.updatedAt = Date.now(); catChanged(); },
+  catDel: async d => {
     const c = S.cats.find(x => x.id === d.id); if (!c) return; const n = catCount(c);
-    if (!n) return catApplyDelete(c, '');
+    if (!n) { if (await confirmBox('Xoá nhóm?', `Xoá nhóm <b>${esc(c.name)}</b>.`, 'Xoá', true)) catApplyDelete(c, ''); return; }
     modal(`<h2>Xoá nhóm “${esc(c.name)}”</h2><div class="sm" style="margin:6px 0 10px">${n} món đang dùng nhóm này. Chuyển sang:</div><select id="catTo"><option value="">Bỏ trống</option>${catList().filter(x => x !== c).map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn danger" data-act="catDelDo" data-id="${esc(c.id)}">Xoá</button></div>`);
   },
   catDelDo: d => { const c = S.cats.find(x => x.id === d.id); if (c) catApplyDelete(c, $('#catTo')?.value || ''); },
   catNewGo: d => { const n = ($('#catNewName')?.value || '').trim(); if (!n) return toast('Nhập tên nhóm'); const name = catEnsure(n), r = cur(); if (d.edit && r) { r.category = name; r.updatedAt = Date.now(); } closeModal(); save(); renderMain(); renderSide(); },
   catNewCancel: () => { closeModal(); renderMain(); },
   newRecipe: openNewRecipe,
-  page: d => { UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = d.id; if (d.id === 'recipes') UI.sel = null; UI.drawer = false; render(); },
+  page: async d => { if (!(await catLeave())) return; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = d.id; if (d.id === 'recipes') UI.sel = null; UI.drawer = false; render(); },
   matAdd: () => openMat(null),
   matEdit: d => openMat(d.id),
   addMat: d => { UI.barTxt = (d.name || '') + ' giá '; openBar('mat'); const t = $('[data-f=bartxt]'); if (t) t.setSelectionRange(t.value.length, t.value.length); },
@@ -1253,11 +1295,11 @@ const ACT = {
   delImg: d => { const r = cur(); r.images = (r.images || []).filter(i => i.id !== d.id); if (r.coverId === d.id) r.coverId = null; r.updatedAt = Date.now(); save(); renderMain(); },
   coverImg: d => { const r = cur(); r.coverId = d.id; r.updatedAt = Date.now(); save(); renderMain(); },
   zoomImg: d => zoomImg(cur(), d.id),
-  settings: openSettings,
+  settings: () => openSettings(),
   backup: openBackup,
   exportNow,
   fileGrant,
-  closeModal: (d, el, e) => { if (e.target === el) closeModal(); },
+  closeModal: (d, el, e) => { if (e.target === el) tryClose(); },
   tab: d => { UI.tab = d.id; renderMain(); },
   fav: () => { const r = cur(); r.fav = !r.fav; r.updatedAt = Date.now(); save(); render(); },
   archiveRecipe: () => { const r = cur(); r.archived = !r.archived; save(); toast(r.archived ? 'Đã chuyển vào Lưu trữ' : 'Đã khôi phục'); if (r.archived) { UI.sel = null; UI.mobile = false; } render(); },
@@ -1283,7 +1325,15 @@ const ACT = {
   wsMenu: wsMenuOpen, wsNew: wsNewOpen, wsManage: wsManageOpen,
   wsSwitch: d => { closeModal(); wsSwitch(d.id); },
   wsCreate: () => wsCreate($('#wsName')?.value),
-  wsRenameDo: async () => { await wsRename($('#wsName')?.value); toast('Đã lưu tên'); },
+  wsRenameDo: async () => { if (!(await wsRename($('#wsName')?.value))) return; toast('Đã lưu tên'); const b = $('#wsNameRow'); if (b) b.innerHTML = wsNameRowHtml(false); },
+  wsNameEdit: () => { const b = $('#wsNameRow'); if (b) { b.innerHTML = wsNameRowHtml(true); $('#wsName')?.focus(); } },
+  wsNameCancel: () => { const b = $('#wsNameRow'); if (b) b.innerHTML = wsNameRowHtml(false); },
+  wsRoleEdit: d => { UI.wsEdit = d.id; wsMemDraw(); },
+  wsRoleCancel: () => { UI.wsEdit = null; wsMemDraw(); },
+  wsRoleSave: async d => { const role = $('#wsRoleSel')?.value, p = WS_MEM.find(x => x.emailAddress === d.id); UI.wsEdit = null; if (p && role && p.role !== role) { p.role = role; wsMemDraw(); await wsSetRole(d.id, role); } else wsMemDraw(); },
+  wsInvOpen: () => { UI.wsInv = true; wsMemDraw(); $('#wsInv')?.focus(); },
+  wsInvCancel: () => { UI.wsInv = false; wsMemDraw(); },
+  wsClose: () => tryClose(),
   wsInvite, wsKick: d => wsKick(d.id),
   wsJoin: wsJoinOpen, wsJoinGo, wsPickImages, wsPickFolder,
   wsJoinFolder: () => { closeModal(); const r = JOIN_RES; JOIN_RES = null; r && r(true); },
@@ -1306,6 +1356,7 @@ const ACT = {
 document.addEventListener('click', e => { if (e.target.closest('a[href]')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f && RO() && RO_BLOCK.has(b.dataset.act)) return toast(RO_MSG); if (f) f(b.dataset, b, e); });
 document.addEventListener('input', e => {
   const t = e.target, r = cur(); if (t.classList && t.classList.contains('ai-in')) growTa(t);
+  if (t.id === 'catEditIn') { UI.catDraft = t.value; return; }
   if (t.dataset.f === 'bartxt') { UI.barTxt = t.value; return; }
   if (t.dataset.f === 'matsearch') { UI.mq = t.value; $('#matBody').innerHTML = matRowsHtml(); return; }
   if (t.dataset.f === 'search') { UI.q = t.value; const l = $('#rlist'); if (l) l.innerHTML = recipeCards(); return; }
@@ -1322,8 +1373,6 @@ document.addEventListener('change', e => {
   if (t.dataset.base && r?.draft) { r.draft.baseId = t.dataset.base; updateEdTotals(); save(); }
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
   if (t.dataset.f === 'catFilter') { UI.cat = t.value; renderMain(); return; }
-  if (t.dataset.f === 'catName') { catRename(t.dataset.id, t.value); return; }
-  if (t.dataset.f === 'wsRole') { wsSetRole(t.dataset.email, t.value); return; }
   if (t.dataset.f === 'allVers') { UI.allVers = t.checked; t.closest('.chip').classList.toggle('on', t.checked); }
   if (t.dataset.f === 'recimg' && r && !RO()) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
   if (t.dataset.f === 'nfile') { addFiles([...t.files], UI.att, drawAtt); t.value = ''; }
@@ -1790,7 +1839,7 @@ function showLogin() {
 const ROLE_VI = { owner: 'Chủ', editor: 'Sửa', viewer: 'Xem' };
 const RO_MSG = 'Bạn chỉ có quyền xem workspace này';
 const RO_BAR = 'Bạn chỉ xem workspace này';
-const RO_BLOCK = new Set(['catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
+const RO_BLOCK = new Set(['catNew', 'catEdit', 'catSave', 'catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
 const WS = () => WSL.list.find(w => w.id === WSL.cur) || WSL.list[0];
@@ -1839,12 +1888,13 @@ async function wsCreate(name) {
   WSL.list.push(w); wsSaveList(); closeModal(); await wsSwitch(w.id);
 }
 async function wsRename(name) {
-  const w = WS(); name = String(name || '').trim().slice(0, 60); if (!name || name === w.name) return;
-  if (WSL.list.some(x => x !== w && x.name.toLowerCase() === name.toLowerCase())) return toast('Tên này đã có');
+  const w = WS(); name = String(name || '').trim().slice(0, 60); if (!name || name === w.name) return !!name;
+  if (WSL.list.some(x => x !== w && x.name.toLowerCase() === name.toLowerCase())) { toast('Tên này đã có'); return false; }
   wsPersist({ name, legacy: false }); renderTop();
   if (w.role === 'owner' && CFG.GOOGLE_CLIENT_ID && (w.folderId || w.sheetId)) {
     try { await getToken(false); const n = wsNames(w); if (w.sub && w.folderId) await gx(`${DRIVE}/${w.folderId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.media }) }); if (w.sheetId) await gx(`${DRIVE}/${w.sheetId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.sheet }) }); } catch (e) { toast('Đã đổi tên trong app, chưa đổi được tên trên Drive'); }
   }
+  return true;
 }
 async function wsRemove() {
   if (WSL.list.length < 2) return toast('Cần giữ ít nhất một workspace');
@@ -1862,6 +1912,18 @@ function friendlyDrive(e) {
 /* Chia sẻ: không chia sẻ thư mục gốc (chứa nhiều workspace) mà chỉ chia sẻ bảng tính + thư mục tệp của đúng workspace này */
 const permList = async id => ((await gx(`${DRIVE}/${id}/permissions?fields=permissions(id,emailAddress,displayName,role,type)&pageSize=100`)).permissions || []).filter(p => p.type === 'user');
 const shareTargets = () => [WS().sheetId, WS().sub && WS().folderId].filter(Boolean);
+let WS_MEM = [];
+const wsNameRowHtml = edit => edit
+  ? `<div class="row"><input id="wsName" class="sp" value="${esc(WS().name)}" maxlength="60" autocomplete="off"><button class="btn" data-act="wsNameCancel">Huỷ</button><button class="btn pri" data-act="wsRenameDo">Lưu</button></div>`
+  : `<div class="row"><b class="sp">${esc(WS().name)}</b><button class="btn sm ico" data-act="wsNameEdit" aria-label="Sửa tên" title="Sửa tên">${icoSvg('pencil')}</button></div>`;
+function wsMemDraw() {
+  const box = $('#wsMem'); if (!box) return;
+  box.innerHTML = `<div class="mems">${WS_MEM.map(p => { const em = p.emailAddress || '', nm = esc(em || p.displayName || '');
+    if (p.role === 'owner') return `<div class="mem"><span class="sp wsn">${nm}</span><span class="tag main">Chủ</span></div>`;
+    if (UI.wsEdit === em) return `<div class="mem ed"><span class="sp wsn">${nm}</span><select id="wsRoleSel" aria-label="Vai trò"><option value="reader"${p.role === 'reader' ? ' selected' : ''}>Xem</option><option value="writer"${p.role === 'writer' ? ' selected' : ''}>Sửa</option></select><button class="btn sm ico danger" data-act="wsKick" data-id="${esc(em)}" aria-label="Gỡ khỏi workspace" title="Gỡ khỏi workspace">${icoSvg('trash')}</button><button class="btn sm" data-act="wsRoleCancel">Huỷ</button><button class="btn sm pri" data-act="wsRoleSave" data-id="${esc(em)}">Lưu</button></div>`;
+    return `<div class="mem"><span class="sp wsn">${nm}</span><span class="tag">${p.role === 'writer' ? 'Sửa' : 'Xem'}</span><button class="btn sm ico" data-act="wsRoleEdit" data-id="${esc(em)}" aria-label="Sửa vai trò" title="Sửa vai trò">${icoSvg('pencil')}</button></div>`; }).join('')}</div>
+  ${UI.wsInv ? `<div class="row" style="margin-top:10px"><input id="wsInv" class="sp" inputmode="email" placeholder="Email người được mời" autocomplete="off"><select id="wsInvRole" aria-label="Vai trò"><option value="writer">Sửa</option><option value="reader">Xem</option></select><button class="btn" data-act="wsInvCancel">Huỷ</button><button class="btn pri" data-act="wsInvite">Mời</button></div>` : `<div class="row" style="margin-top:10px"><button class="btn" data-act="wsInvOpen">＋ Mời người</button></div>`}`;
+}
 async function wsMembersLoad() {
   const box = $('#wsMem'), w = WS(); if (!box || w.role !== 'owner') return;
   if (!CFG.GOOGLE_CLIENT_ID || !w.sheetId) { box.innerHTML = '<div class="sm mut">Chưa kết nối Google.</div>'; return; }
@@ -1869,8 +1931,7 @@ async function wsMembersLoad() {
   try {
     await getToken(false); const list = await permList(w.sheetId);
     if (!$('#wsMem')) return;
-    box.innerHTML = `<div class="mems">${list.map(p => p.role === 'owner' ? `<div class="mem"><span class="sp wsn">${esc(p.emailAddress || '')}</span><span class="tag main">Chủ</span></div>` : `<div class="mem"><span class="sp wsn">${esc(p.emailAddress || p.displayName || '')}</span><select data-f="wsRole" data-email="${esc(p.emailAddress || '')}" aria-label="Vai trò"><option value="reader"${p.role === 'reader' ? ' selected' : ''}>Xem</option><option value="writer"${p.role === 'writer' ? ' selected' : ''}>Sửa</option></select><button class="btn sm ico" data-act="wsKick" data-id="${esc(p.emailAddress || '')}" aria-label="Gỡ khỏi workspace" title="Gỡ khỏi workspace">✕</button></div>`).join('')}</div>
-      <div class="row" style="margin-top:10px"><input id="wsInv" class="sp" inputmode="email" placeholder="Email người được mời" autocomplete="off"><select id="wsInvRole" aria-label="Vai trò"><option value="writer">Sửa</option><option value="reader">Xem</option></select><button class="btn pri" data-act="wsInvite">Mời</button></div>`;
+    WS_MEM = list; UI.wsEdit = null; UI.wsInv = false; wsMemDraw();
   } catch (e) { if ($('#wsMem')) box.innerHTML = `<div class="sm" style="color:var(--bad)">${esc(friendlyDrive(e))}</div>`; }
 }
 /* Ảnh/tệp đã tải lên từ trước nằm rải rác: chuyển vào thư mục tệp của workspace để được chia sẻ theo thư mục */
@@ -1993,13 +2054,14 @@ function wsNewOpen() {
 function wsManageOpen() {
   const w = WS(), own = w.role === 'owner';
   modal(`<h2>Quản lý workspace</h2>
-    ${own ? `<div class="row"><input id="wsName" class="sp" value="${esc(w.name)}" maxlength="60" autocomplete="off"><button class="btn" data-act="wsRenameDo">Lưu tên</button></div>` : `<div class="row"><b class="sp">${esc(w.name)}</b></div>`}
+    ${own ? '<div id="wsNameRow">' + wsNameRowHtml(false) + '</div>' : `<div class="row"><b class="sp">${esc(w.name)}</b></div>`}
     <div class="sm mut" style="margin:8px 0">Chủ: ${esc(w.ownerEmail || '-')}</div>
     <div id="wsMem"></div>
     ${CFG.GOOGLE_API_KEY && w.role !== 'owner' ? `<div class="row" style="margin-top:10px">${w.folderId ? '<button class="btn" data-act="wsPickImages">Chọn ảnh gốc để xem</button>' : S.meta.media?.id ? '<button class="btn" data-act="wsPickFolder">Chọn thư mục ảnh</button>' : ''}</div>` : ''}
-    <div class="row" style="margin-top:12px"><button class="btn danger" data-act="wsLeave">Gỡ khỏi danh sách</button><span class="sp"></span><button class="btn" data-act="mmClose">Đóng</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn danger" data-act="wsLeave">Gỡ khỏi danh sách</button><span class="sp"></span><button class="btn" data-act="wsClose">Đóng</button></div>
 `);
-  wsMembersLoad();
+  MD = { dirty: () => (!!$('#wsName') && $('#wsName').value.trim() !== WS().name) || (!!$('#wsRoleSel') && $('#wsRoleSel').value !== (WS_MEM.find(x => x.emailAddress === UI.wsEdit)?.role)), save: () => ($('[data-act=wsRenameDo]') || $('[data-act=wsRoleSave]'))?.click() };
+  UI.wsEdit = null; UI.wsInv = false; wsMembersLoad();
 }
 
 /* ============ Đồng bộ Google Sheet ============ */
