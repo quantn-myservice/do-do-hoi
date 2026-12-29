@@ -187,7 +187,7 @@ button,.item,.chip,summary{-webkit-tap-highlight-color:transparent;touch-action:
 .df.add{background:#e6f4e6} .df.del{background:#fbe5e1} .df.chg{background:#fff1d6}
 
 /* ===== hệ thống thiết kế thống nhất (ghi đè phía trên) ===== */
-:root{--h:40px;--hs:34px;--gx:24px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px}
+:root{--h:40px;--hs:36px;--gx:24px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px}
 body{font-size:16px;line-height:1.5}
 h2{font-size:22px;line-height:1.25} h3{font-size:17px;line-height:1.3}
 .i{width:1.2em;height:1.2em;flex:none;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -411,6 +411,9 @@ body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="ed
 /* nút biểu tượng trong dòng danh sách: không viền, chỉ hiện nền khi trỏ */
 .grid .btn.ico,.catr .btn.ico:not(.pri):not(.danger),.mem .btn.ico:not(.danger){border-color:transparent;background:transparent}
 .grid .btn.ico:hover,.catr .btn.ico:hover,.mem .btn.ico:hover{background:var(--acc2)}
+.card .banner{border:0;border-radius:10px}
+.card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
+.vnote{min-height:36px;display:flex;align-items:center}
 @media (max-width:1180px){.grid .hm{display:none}}
 </style>
 </head>
@@ -641,7 +644,7 @@ function recipeCards() {
     return `<div><button class="grow ${open ? 'open' : ''}" data-act="gToggle" data-id="${esc(k)}" aria-expanded="${open}"><span class="ni">${icoSvg('folder')}</span><b>${esc(k || 'Chưa phân nhóm')}</b><span class="tag">${g.length}</span>${icoSvg('right').replace('class="i"', 'class="i ch"')}</button>${open ? `<div class="gbody"><div class="${VW.vw === 'row' ? 'rrows' : 'rgrid'}">${g.map(recipeItem).join('')}</div></div>` : ''}</div>`; }).join('');
 }
 function listPageHtml() {
-  return `<div class="head pb"><div class="row"><h2 class="sp" style="white-space:nowrap">📖 Công thức</h2><button class="btn ico" data-act="pdfList" aria-label="Xuất PDF" title="Xuất PDF">${icoSvg('download')}</button><button class="btn pri" data-act="newRecipe">＋ <span class="hm">Công thức </span>mới</button></div>
+  return `<div class="head pb"><div class="row"><h2 class="sp" style="white-space:nowrap">📖 Công thức</h2><button class="btn ico" data-act="pdfList" aria-label="Xuất PDF" title="Xuất PDF">${icoSvg('download')}</button><button class="btn pri" data-act="newRecipe">＋ <span class="hm">Công thức</span>mới</button></div>
     <div class="row" style="margin-top:16px;flex-wrap:nowrap"><input type="text" class="sp" placeholder="Tìm tên món, nguyên liệu…" value="${esc(UI.q)}" data-f="search">${S.cats?.length && VW.grp !== 'cat' ? catFilterHtml() : ''}</div>
     <div class="fbar"><div class="filters">${[['active', 'Đang dùng'], ['fav', '★ Yêu thích'], ['arch', 'Lưu trữ']].map(([k, l]) => `<button class="${UI.filter === k ? 'on' : ''}" data-act="filter" data-id="${k}">${l}</button>`).join('')}</div>
       <div class="vtog" role="group" aria-label="Gom theo"><button class="${VW.grp === 'rec' ? 'on' : ''}" data-act="vwSet" data-k="grp" data-id="rec" aria-label="Tất cả công thức" title="Công thức">${icoSvg('book')}</button><button class="${VW.grp === 'cat' ? 'on' : ''}" data-act="vwSet" data-k="grp" data-id="cat" aria-label="Theo nhóm món" title="Nhóm món">${icoSvg('folder')}</button></div>
