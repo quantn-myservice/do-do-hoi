@@ -304,6 +304,24 @@ a{color:var(--acc-d)}
   .agh{padding-top:10px}
 }
 @media (max-width:560px){.rgrid{grid-template-columns:1fr}.cover{aspect-ratio:16/9}}
+.vtog{display:flex;gap:2px;margin-left:auto;background:#f3ede6;padding:3px;border-radius:12px;flex:none}
+.vtog button{width:34px;min-height:32px;border:0;background:transparent;color:var(--mut);border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0}
+.vtog button .i{width:18px;height:18px}
+.vtog button.on{background:#fff;color:var(--acc);box-shadow:0 1px 2px rgba(60,40,20,.12)}
+.fbar{display:flex;align-items:center;gap:8px;margin-top:12px}.fbar .filters{margin:0;min-width:0}
+.rrows{display:flex;flex-direction:column;gap:6px}
+.rrows .item,.grow{display:flex;flex-direction:row;align-items:center;gap:12px;padding:8px 12px;min-height:56px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.rrows .item:hover,.grow:hover{border-color:#ecc9b6;background:#fffaf5}
+.rrows .rth{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#f3ede6;flex:none;display:flex;align-items:center;justify-content:center;color:#cdbfb2}
+.rrows .rth .i{width:22px;height:22px}
+.rrows .rm{flex:1;min-width:0}.rrows .rm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.rrows .rm .xs{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrows .rp{flex:none;text-align:right;font-size:12px}
+.rgroups{display:flex;flex-direction:column;gap:6px}
+.grow{cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}.grow b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow .i{width:18px;height:18px;color:var(--mut);flex:none;transition:transform .15s}.grow.open .i.ch{transform:rotate(90deg)}
+.gbody{padding:6px 0 10px 12px}.gbody .rgrid{gap:10px}
+@media (max-width:560px){.fbar{flex-wrap:wrap;gap:8px 6px}.fbar .filters{flex:1 1 100%}.vtog{margin-left:0}.filters+.vtog{margin-left:auto}.gbody{padding-left:6px}}
 
 /* ===== rà UI/UX ===== */
 .mo,.mob,.side-brand{display:none}
@@ -419,7 +437,7 @@ const DEF_MODEL = 'openai/gpt-4o-mini';
 let S = { recipes: [], prices: {}, materials: [], meta: { lastExport: 0, created: Date.now() } };
 let ST = (() => { const d = { apiKey: '', model: DEF_MODEL, web: true, about: 'Tôi làm đồ ăn / bánh tại nhà để bán và muốn cải tiến công thức.' }; try { return Object.assign(d, JSON.parse(localStorage.getItem('rn-settings') || '{}')); } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem('rn-settings', JSON.stringify(ST)); } catch (e) {} };
-const UI = { page: 'recipes', mq: '', att: [], bar: null, barTxt: '', barAtt: [], sel: null, tab: 'view', filter: 'active', q: '', viewVer: null, editing: false, scale: 1, showArch: false, cmpA: null, cmpB: null, models: null, busy: false, abort: null, allVers: false, mobile: false, fileOK: null, saveErr: false, ag: { open: false, busy: false, att: [], abort: null }, imgBusy: {}, imgMsg: {} };
+const UI = { page: 'recipes', mq: '', att: [], bar: null, barTxt: '', barAtt: [], sel: null, tab: 'view', filter: 'active', q: '', viewVer: null, editing: false, scale: 1, showArch: false, cmpA: null, cmpB: null, models: null, busy: false, abort: null, gOpen: {}, allVers: false, mobile: false, fileOK: null, saveErr: false, ag: { open: false, busy: false, att: [], abort: null }, imgBusy: {}, imgMsg: {} };
 
 const R = id => S.recipes.find(r => r.id === id);
 const cur = () => R(UI.sel);
@@ -568,21 +586,35 @@ function topHtml() {
 }
 function renderTop() { const t = $('.top'); if (t) t.innerHTML = topHtml(); const ro = typeof RO === 'function' && RO(); document.body.classList.toggle('ro', ro); if (ro !== !!$('#robar') && $('#main') && typeof renderMain === 'function') renderMain(); setStatus(UI.stTxt); }
 function renderSide() { const a = $('aside'); if (a) a.innerHTML = sideHtml(); renderTop(); }
+const VW = (() => { try { return Object.assign({ grp: 'rec', vw: 'card' }, JSON.parse(localStorage.getItem('rn-view') || '{}')); } catch (e) { return { grp: 'rec', vw: 'card' }; } })();
+const vwSave = () => { try { localStorage.setItem('rn-view', JSON.stringify(VW)); } catch (e) {} };
+function recipeItem(r) {
+  const v = mainV(r), st = v ? stats(v.ings) : null, cv = coverOf(r), yq = parseQty(v?.yield?.qty), un = v?.yield?.unit || 'phần';
+  const cost = st && st.hasCost ? { all: fmtMoney(st.cost) + (st.est ? ' (ước tính)' : ''), one: yq ? fmtMoney(st.cost / yq) : '' } : null;
+  if (VW.vw === 'row') return `<div class="item" data-act="sel" data-id="${r.id}">${cv ? `<img class="rth" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="rth">${icoSvg('image')}</div>`}<div class="rm"><b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân nhóm')}${v ? ' · v' + v.no : ''}</span></div>${cost && cost.one ? `<div class="rp"><b>${cost.one}</b><div class="mut">1 ${esc(un)}</div></div>` : cost ? `<div class="rp"><b>${cost.all}</b></div>` : ''}</div>`;
+  return `<div class="item" data-act="sel" data-id="${r.id}">${cv ? `<img class="cover" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="cover ph">${icoSvg('image')}</div>`}<b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân loại')} · ${v ? 'v' + v.no : r.draft ? 'đang soạn' : 'trống'} · ${fmtDay(r.updatedAt)}</span>${cost ? `<span class="xs">Cả mẻ <b>${cost.all}</b></span>${cost.one ? `<span class="xs">1 ${esc(un)} <b>${cost.one}</b></span>` : ''}` : ''}</div>`;
+}
 function recipeCards() {
   const q = norm(UI.q);
   let list = S.recipes.filter(r => UI.filter === 'arch' ? r.archived : !r.archived && (UI.filter !== 'fav' || r.fav));
-  if (UI.cat) list = list.filter(r => norm(r.category) === norm(UI.cat));
+  if (UI.cat && VW.grp !== 'cat') list = list.filter(r => norm(r.category) === norm(UI.cat));
   if (q) list = list.filter(r => norm([r.name, r.category, r.tags.join(' '), ...r.versions.flatMap(v => v.ings.map(i => i.name))].join(' ')).includes(q));
   list.sort((a, b) => b.updatedAt - a.updatedAt);
   if (!list.length) return `<div class="empty sm" style="grid-column:1/-1">${S.recipes.length ? 'Trống.' : 'Chưa có công thức nào.<br><br><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button> <button class="btn" data-act="sample">Thêm công thức mẫu để xem thử</button>'}</div>`;
-  return list.map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, cv = coverOf(r), yq = parseQty(v?.yield?.qty), un = v?.yield?.unit || 'phần';
-    return `<div class="item" data-act="sel" data-id="${r.id}">${cv ? `<img class="cover" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="cover ph">${icoSvg('image')}</div>`}<b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân loại')} · ${v ? 'v' + v.no : r.draft ? 'đang soạn' : 'trống'} · ${fmtDay(r.updatedAt)}</span>${st && st.hasCost ? `<span class="xs">Cả mẻ <b>${fmtMoney(st.cost)}</b>${st.est ? ' (ước tính)' : ''}</span>${yq ? `<span class="xs">1 ${esc(un)} <b>${fmtMoney(st.cost / yq)}</b></span>` : ''}` : ''}</div>`; }).join('');
+  if (VW.grp !== 'cat') return list.map(recipeItem).join('');
+  const names = catList().map(c => c.name), by = new Map();
+  list.forEach(r => { const k = (r.category || '').trim() ? (names.find(n => norm(n) === norm(r.category)) || r.category.trim()) : ''; if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+  const keys = [...names.filter(n => by.has(n)), ...[...by.keys()].filter(k => k && !names.includes(k)), ...(by.has('') ? [''] : [])];
+  return keys.map(k => { const g = by.get(k), open = !!q || !!UI.gOpen[k || '\u0000'];
+    return `<div><button class="grow ${open ? 'open' : ''}" data-act="gToggle" data-id="${esc(k)}" aria-expanded="${open}"><span class="ni">${icoSvg('folder')}</span><b>${esc(k || 'Chưa phân nhóm')}</b><span class="tag">${g.length}</span>${icoSvg('right').replace('class="i"', 'class="i ch"')}</button>${open ? `<div class="gbody"><div class="${VW.vw === 'row' ? 'rrows' : 'rgrid'}">${g.map(recipeItem).join('')}</div></div>` : ''}</div>`; }).join('');
 }
 function listPageHtml() {
   return `<div class="head pb"><div class="row"><h2 class="sp">📖 Công thức</h2><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button></div>
-    <div class="row" style="margin-top:16px;flex-wrap:nowrap"><input type="text" class="sp" placeholder="Tìm tên món, nguyên liệu…" value="${esc(UI.q)}" data-f="search">${S.cats?.length ? catSelectHtml(UI.cat, 'data-f="catFilter" aria-label="Nhóm món" class="catf"').replace('<option value="">Chưa phân loại</option>', '<option value="">Tất cả nhóm</option>').replace(/<option value="__new">[^<]*<\/option>/, '') : ''}</div>
-    <div class="filters">${[['active', 'Đang dùng'], ['fav', '★ Yêu thích'], ['arch', 'Lưu trữ']].map(([k, l]) => `<button class="${UI.filter === k ? 'on' : ''}" data-act="filter" data-id="${k}">${l}</button>`).join('')}</div></div>
-    <div class="body"><div class="rgrid" id="rlist">${recipeCards()}</div></div>`;
+    <div class="row" style="margin-top:16px;flex-wrap:nowrap"><input type="text" class="sp" placeholder="Tìm tên món, nguyên liệu…" value="${esc(UI.q)}" data-f="search">${S.cats?.length && VW.grp !== 'cat' ? catSelectHtml(UI.cat, 'data-f="catFilter" aria-label="Nhóm món" class="catf"').replace('<option value="">Chưa phân loại</option>', '<option value="">Tất cả nhóm</option>').replace(/<option value="__new">[^<]*<\/option>/, '') : ''}</div>
+    <div class="fbar"><div class="filters">${[['active', 'Đang dùng'], ['fav', '★ Yêu thích'], ['arch', 'Lưu trữ']].map(([k, l]) => `<button class="${UI.filter === k ? 'on' : ''}" data-act="filter" data-id="${k}">${l}</button>`).join('')}</div>
+      <div class="vtog" role="group" aria-label="Gom theo"><button class="${VW.grp === 'rec' ? 'on' : ''}" data-act="vwSet" data-k="grp" data-id="rec" aria-label="Tất cả công thức" title="Công thức">${icoSvg('book')}</button><button class="${VW.grp === 'cat' ? 'on' : ''}" data-act="vwSet" data-k="grp" data-id="cat" aria-label="Theo nhóm món" title="Nhóm món">${icoSvg('folder')}</button></div>
+      <div class="vtog" role="group" aria-label="Kiểu hiển thị"><button class="${VW.vw === 'card' ? 'on' : ''}" data-act="vwSet" data-k="vw" data-id="card" aria-label="Thẻ" title="Thẻ">${icoSvg('grid')}</button><button class="${VW.vw === 'row' ? 'on' : ''}" data-act="vwSet" data-k="vw" data-id="row" aria-label="Dòng" title="Dòng">${icoSvg('rows')}</button></div></div></div>
+    <div class="body"><div class="${VW.grp === 'cat' ? 'rgroups' : VW.vw === 'row' ? 'rrows' : 'rgrid'}" id="rlist">${recipeCards()}</div></div>`;
 }
 function sideHtml() {
   const nv = (k, ic, l) => `<button class="navi ${UI.page === k ? 'on' : ''}" data-act="page" data-id="${k}"><span class="ni">${ic}</span>${l}</button>`;
@@ -1181,6 +1213,8 @@ const ACT = {
   account: openAccount,
   gconnect: () => syncNow(true),
   filter: d => { UI.filter = d.id; renderMain(); },
+  vwSet: d => { VW[d.k] = d.id; vwSave(); renderMain(); },
+  gToggle: d => { const k = d.id || '\u0000'; UI.gOpen[k] = !UI.gOpen[k]; renderMain(); },
   catAdd: () => { const i = $('#catNew'), n = (i?.value || '').trim(); if (!n) return toast('Nhập tên nhóm'); if (catByName(n)) return toast('Tên này đã có'); catEnsure(n); catChanged(); setTimeout(() => $('#catNew')?.focus(), 30); },
   catMove: d => { const L = catList(), i = L.findIndex(c => c.id === d.id), j = i + (+d.d); if (i < 0 || j < 0 || j >= L.length) return; L.forEach((c, k) => { c.ord = k + 1; }); const a = L[i], b = L[j]; [a.ord, b.ord] = [b.ord, a.ord]; a.updatedAt = b.updatedAt = Date.now(); catChanged(); },
   catDel: d => {
@@ -2163,6 +2197,10 @@ const ICON_PATHS = {
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  rows: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'
 };
 const EMOJI_ICON = { '📖': 'book', '🧂': 'box', '☰': 'menu', '＋': 'plus', '✨': 'spark', '✏': 'pencil', '⚙': 'sliders', '💾': 'save', '★': 'star*', '☆': 'star', '📦': 'archive', '↩': 'undo', '🗑': 'trash', '🕘': 'clock', '⚖': 'scale', '📷': 'camera', '📄': 'file', '☁': 'cloud', '⚠': 'alert', '✓': 'check', '✔': 'check', '✗': 'x', '✕': 'x', '←': 'left', '🔍': 'search', '👤': 'user', '📲': 'download', '📌': 'pin', '👁': 'eye', '📋': 'clip', '🔄': 'refresh', '📝': 'file', '🖼': 'image', '🌐': 'globe', '🔗': 'link' };
