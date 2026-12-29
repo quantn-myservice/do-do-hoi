@@ -412,13 +412,13 @@ body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="ed
 .grid .btn.ico,.catr .btn.ico:not(.pri):not(.danger),.mem .btn.ico:not(.danger){border-color:transparent;background:transparent}
 .grid .btn.ico:hover,.catr .btn.ico:hover,.mem .btn.ico:hover{background:var(--acc2)}
 .card .banner{border:0;border-radius:10px}
-.pkr{display:flex;align-items:center;gap:4px}
-.pick{display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;padding:0 10px;border:0;border-radius:8px;background:var(--bg);font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer}
-.pick .pl{min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick .i{width:14px;height:14px;color:var(--mut);flex:none}.pick:hover{background:var(--acc2)}
+.pkr{display:flex;align-items:center;gap:4px;width:100%}.vt:has(.pick) th:first-child{width:46%}
+.pick{flex:1;min-width:0;justify-content:space-between;display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;padding:0 10px;border:0;border-radius:8px;background:var(--bg);font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer}
+.pick .pl{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick .i{width:14px;height:14px;color:var(--mut);flex:none}.pick:hover{background:var(--acc2)}
 .pick.on{background:var(--acc2);color:var(--acc)}
 .subbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--acc2);color:var(--ink);margin-bottom:10px}
 .pickl{display:flex;flex-direction:column;gap:2px;margin-top:10px;max-height:46vh;overflow:auto}.pickl .fr{min-height:42px}.pickl .fr .xs{flex:none}
-@media (max-width:560px){.pick{padding:0 8px;gap:4px}.pick .pl{max-width:25vw}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
+@media (max-width:560px){.pick{padding:0 8px;gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
 @media (max-width:1180px){.grid .hm{display:none}}
