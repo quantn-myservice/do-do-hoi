@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#c4572b">
-<meta name="description" content="Ví công thức: lưu phiên bản, so sánh, tính giá thành, hỏi AI">
+<meta name="description" content="Ví công thức: lưu phiên bản, so sánh, tính giá thành">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -574,7 +574,7 @@ function recipeCards() {
   if (UI.cat) list = list.filter(r => norm(r.category) === norm(UI.cat));
   if (q) list = list.filter(r => norm([r.name, r.category, r.tags.join(' '), ...r.versions.flatMap(v => v.ings.map(i => i.name))].join(' ')).includes(q));
   list.sort((a, b) => b.updatedAt - a.updatedAt);
-  if (!list.length) return `<div class="empty sm" style="grid-column:1/-1">${S.recipes.length ? 'Không có công thức nào ở mục này.' : 'Chưa có công thức nào.<br><br><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button> <button class="btn" data-act="sample">Thêm công thức mẫu để xem thử</button>'}</div>`;
+  if (!list.length) return `<div class="empty sm" style="grid-column:1/-1">${S.recipes.length ? 'Trống.' : 'Chưa có công thức nào.<br><br><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button> <button class="btn" data-act="sample">Thêm công thức mẫu để xem thử</button>'}</div>`;
   return list.map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, cv = coverOf(r), yq = parseQty(v?.yield?.qty), un = v?.yield?.unit || 'phần';
     return `<div class="item" data-act="sel" data-id="${r.id}">${cv ? `<img class="cover" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="cover ph">${icoSvg('image')}</div>`}<b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân loại')} · ${v ? 'v' + v.no : r.draft ? 'đang soạn' : 'trống'} · ${fmtDay(r.updatedAt)}</span>${st && st.hasCost ? `<span class="xs">Cả mẻ <b>${fmtMoney(st.cost)}</b>${st.est ? ' (ước tính)' : ''}</span>${yq ? `<span class="xs">1 ${esc(un)} <b>${fmtMoney(st.cost / yq)}</b></span>` : ''}` : ''}</div>`; }).join('');
 }
@@ -605,9 +605,9 @@ function renderMain() {
   if (UI.page === 'materials') { m.innerHTML = bannerHtml() + matPageHtml(); m.scrollTop = sc; return; }
   if (UI.page === 'cats') { m.innerHTML = bannerHtml() + catsPageHtml(); m.scrollTop = sc; return; }
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
-  const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi AI']];
+  const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi đáp']];
   m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <span class="row">${UI.tab === 'view' && !UI.editing && v && !RO() ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa bằng AI" title="Sửa bằng AI">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
+      <span class="row">${UI.tab === 'view' && !UI.editing && v && !RO() ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa nhanh" title="Sửa nhanh">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
       <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}"><span class="ti">${ic}</span>${l}</button>`).join('')}</div></div>
     <div class="body" id="body">${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
   m.scrollTop = sc;
@@ -621,14 +621,14 @@ function table(rows, opts = {}) {
 function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const st = stats(v.ings, UI.scale, v.baseId), yq = v.yield?.qty;
-  return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Bạn có một bản đang sửa dở, chưa lưu.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `${galleryHtml(r)}
+  return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Có bản đang sửa dở.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `${galleryHtml(r)}
     <div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}</div>
       ${table(st.rows, { showCost: st.hasCost, hasBase: !!v.baseId })}
       ${missingHtml(st)}
       <div class="row sm" style="margin-top:10px"><span>Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b></span></div>${costKpis(st, v, UI.scale)}</div>
     ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
     ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
-    ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú từ AI</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}`;
+    ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú đã ghim</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}`;
 }
 function costKpis(st, v, scale = 1) {
   if (!st.hasCost) return '';
@@ -639,20 +639,20 @@ function costKpis(st, v, scale = 1) {
 function editorHtml(r) {
   const d = r.draft; if (!d) { r.draft = blankDraft(); return editorHtml(r); }
   const prev = d.fromId ? verById(r, d.fromId) : null;
-  return `<div class="card"><h3 style="margin-top:0">${prev ? `Đang sửa từ bản v${prev.no} - khi lưu sẽ thành phiên bản mới` : 'Công thức mới'}</h3>
+  return `<div class="card"><h3 style="margin-top:0">${prev ? `Sửa từ v${prev.no}` : 'Công thức mới'}</h3>
     <div class="row"><div class="sp" style="min-width:200px"><label class="xs mut">Tên công thức</label><input data-f="name" value="${esc(r.name)}"></div>
     <div class="sp" style="min-width:160px"><label class="xs mut">Nhóm món</label>${catSelectHtml(r.category, 'data-f="category"')}</div>
     <div class="sp" style="min-width:160px"><label class="xs mut">Nhãn</label><input data-f="tags" value="${esc(r.tags.join(', '))}"></div></div>
     <div class="row" style="margin-top:10px"><div><label class="xs mut">Làm ra được</label><br><input style="width:90px" data-f="yq" value="${esc(d.yq)}" placeholder="số"></div><div><label class="xs mut">đơn vị</label><br><input style="width:140px" data-f="yu" list="units" value="${esc(d.yu)}" placeholder="cái, phần, g…"></div></div></div>
   <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="ed"><thead><tr><th>Tên</th><th>Số lượng</th><th>Đơn vị</th><th class="num">Chi phí</th><th>Ghi chú</th><th title="Chọn nguyên liệu làm gốc (100%) để xem % so với gốc, vd bột mì">Gốc</th><th class="num">% tổng</th><th></th></tr></thead>
-    <tbody>${d.ings.map((i, n) => `<tr class="er"><td class="c-name"><input data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="Tên nguyên liệu, vd: Bột mì" style="min-width:150px"></td><td class="c-qty"><input data-i="${n}" data-k="qty" value="${esc(i.qty)}" inputmode="decimal" placeholder="Số lượng" style="width:80px"></td><td class="c-unit"><input data-i="${n}" data-k="unit" list="units" value="${esc(i.unit)}" placeholder="Đơn vị" style="width:110px"></td><td class="c-cost num sm" data-cost="${n}" style="min-width:90px"></td><td class="c-note"><input data-i="${n}" data-k="note" value="${esc(i.note)}" placeholder="Ghi chú (không bắt buộc)" style="min-width:120px"></td><td class="hm" style="text-align:center"><input type="radio" name="base" data-base="${i.id}" ${d.baseId === i.id ? 'checked' : ''}></td><td class="num mut hm" data-pct="${n}"></td><td class="c-del"><button class="btn sm danger" data-act="delRow" data-id="${n}" title="Xoá dòng" aria-label="Xoá dòng">✕</button></td></tr>`).join('')}</tbody>
+    <tbody>${d.ings.map((i, n) => `<tr class="er"><td class="c-name"><input data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="Tên nguyên liệu, vd: Bột mì" style="min-width:150px"></td><td class="c-qty"><input data-i="${n}" data-k="qty" value="${esc(i.qty)}" inputmode="decimal" placeholder="Số lượng" style="width:80px"></td><td class="c-unit"><input data-i="${n}" data-k="unit" list="units" value="${esc(i.unit)}" placeholder="Đơn vị" style="width:110px"></td><td class="c-cost num sm" data-cost="${n}" style="min-width:90px"></td><td class="c-note"><input data-i="${n}" data-k="note" value="${esc(i.note)}" placeholder="Ghi chú" style="min-width:120px"></td><td class="hm" style="text-align:center"><input type="radio" name="base" data-base="${i.id}" ${d.baseId === i.id ? 'checked' : ''}></td><td class="num mut hm" data-pct="${n}"></td><td class="c-del"><button class="btn sm danger" data-act="delRow" data-id="${n}" title="Xoá dòng" aria-label="Xoá dòng">✕</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="8" class="sm" id="edTotals"></td></tr></tfoot></table></div>
     <div class="row" style="margin-top:8px"><button class="btn sm" data-act="addRow">＋ Thêm nguyên liệu</button><button class="btn sm" data-act="clearBase">Bỏ chọn nguyên liệu gốc</button></div></div>
   <div class="card"><h3 style="margin-top:0">Cách làm</h3><textarea data-f="steps" style="min-height:150px">${esc(d.steps)}</textarea>
     <h3>Ghi chú</h3><textarea data-f="notes" style="min-height:70px" placeholder="Ghi chú">${esc(d.notes)}</textarea></div>
-  <div class="card"><h3 style="margin-top:0">${prev ? 'Bản này khác bản trước ở điểm nào?' : 'Ghi chú cho bản đầu tiên (không bắt buộc)'}</h3>
+  <div class="card"><h3 style="margin-top:0">${prev ? 'Thay đổi' : 'Ghi chú'}</h3>
     <input data-f="changeNote" value="${esc(d.changeNote)}" placeholder="${prev ? 'Ghi chú thay đổi' : 'Ghi chú'}">
-    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="commit">💾 Lưu thành phiên bản mới</button><button class="btn" data-act="cancelEdit">${prev ? 'Bỏ chỉnh sửa' : 'Huỷ'}</button></div></div>`;
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="commit">💾 Lưu</button><button class="btn" data-act="cancelEdit">${prev ? 'Bỏ chỉnh sửa' : 'Huỷ'}</button></div></div>`;
 }
 function updateEdTotals() {
   const r = cur(); if (!r?.draft) return; const d = r.draft, st = stats(d.ings, 1, d.baseId), yq = parseQty(d.yq);
@@ -668,7 +668,7 @@ function versHtml(r) {
     const st = stats(v.ings), idx = r.versions.indexOf(v), prev = [...r.versions].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0];
     return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${v.id === r.mainId ? '<span class="tag main">Đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
       <div class="sm vnote" data-act="editNote" data-id="${v.id}" title="Sửa ghi chú">${v.changeNote ? esc(v.changeNote) : '<span class="mut">Thêm ghi chú</span>'}</div>
-      <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú AI' : ''}${v.by ? ' · Sửa bởi ' + esc(v.by) : ''}</div>
+      <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú' : ''}${v.by ? ' · Sửa bởi ' + esc(v.by) : ''}</div>
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">So v${prev.no}</button>` : ''}${v.id !== r.mainId ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Sửa từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}" title="Lưu trữ / Khôi phục" aria-label="Lưu trữ / Khôi phục">${v.archived ? '↩' : '📦'}</button>` : ''}</div></div></div>`;
   }).join('') + (hidden ? `<button class="btn sm" data-act="toggleArch">${UI.showArch ? 'Ẩn' : 'Hiện'} ${hidden} bản đã lưu trữ</button>` : '');
 }
@@ -681,7 +681,7 @@ function cmpHtml(r) {
   const cnt = k => d.ing.filter(x => x.st === k).length;
   const q = (i) => `${fmtQty(parseQty(i.qty))} ${esc(i.unit)}`;
   return `<div class="card"><div class="row"><div class="sp"><label class="xs mut">Bản cũ (A)</label><select data-f="cmpA">${opts(UI.cmpA)}</select></div><button class="btn sm" data-act="swap" style="margin-top:18px">⇄</button><div class="sp"><label class="xs mut">Bản mới (B)</label><select data-f="cmpB">${opts(UI.cmpB)}</select></div></div>
-    <div class="row sm" style="margin-top:10px"><span class="pill chg">Đổi ${cnt('chg')}</span><span class="pill add">Thêm ${cnt('add')}</span><span class="pill del">Bỏ ${cnt('del')}</span><span class="mut">Giống nhau ${cnt('same')}</span><span class="sp"></span><button class="btn" data-act="aiCompare">✨ Nhờ AI giải thích sự khác nhau</button></div></div>
+    <div class="row sm" style="margin-top:10px"><span class="pill chg">Đổi ${cnt('chg')}</span><span class="pill add">Thêm ${cnt('add')}</span><span class="pill del">Bỏ ${cnt('del')}</span><span class="mut">Giống nhau ${cnt('same')}</span><span class="sp"></span><button class="btn" data-act="aiCompare">✨ Giải thích</button></div></div>
   <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="cmpt"><thead><tr><th>Nguyên liệu</th><th>v${A.no}</th><th>v${B.no}</th><th>Thay đổi</th></tr></thead><tbody>${d.ing.map(x => `<tr class="${x.st === 'same' ? '' : x.st}" ${x.st === 'same' ? 'style="color:var(--mut)"' : ''}><td><b>${esc(x.name)}</b></td><td>${x.a ? q(x.a) : '-'}</td><td>${x.b ? q(x.b) : '-'}</td><td>${x.st === 'add' ? 'Thêm mới' : x.st === 'del' ? 'Bỏ đi' : x.st === 'chg' ? (x.pct != null ? (x.pct > 0 ? '▲ +' : '▼ ') + fmtQty(x.pct) + '%' : 'Đổi đơn vị') : (x.noteChg ? 'Đổi ghi chú' : 'Không đổi')}</td></tr>`).join('')}</tbody></table></div>
     ${d.costA.hasCost && d.costB.hasCost ? `<p class="sm">Chi phí nguyên liệu: ${fmtMoney(d.costA.cost)} → <b>${fmtMoney(d.costB.cost)}</b> (${d.costB.cost >= d.costA.cost ? '+' : ''}${fmtMoney(d.costB.cost - d.costA.cost)})</p>` : ''}
     ${d.costA.tot && d.costB.tot ? `<p class="sm">Tổng khối lượng: ≈ ${fmtTot(d.costA.tot)} → ≈ <b>${fmtTot(d.costB.tot)}</b></p>` : ''}
@@ -795,7 +795,7 @@ function aiHtml(r) {
   if (!ST.apiKey) return `<div class="card"><button class="btn pri" data-act="settings">⚙ Dán khoá OpenRouter</button></div>`;
   return `<div class="chips">${QUICK.map(([l], n) => `<button class="chip" data-act="quick" data-id="${n}">${l}</button>`).join('')}<label class="chip ${UI.allVers ? 'on' : ''}"><input type="checkbox" data-f="allVers" ${UI.allVers ? 'checked' : ''} hidden>Kèm mọi bản</label><button class="chip" data-act="clearChat" aria-label="Xoá hội thoại" title="Xoá hội thoại">🗑</button></div>
   <div class="chat" id="chatLog">${chatHtml(r)}</div>
-  <div class="card chatbox"><textarea id="chatIn" class="ai-in" placeholder="Hỏi AI về công thức này"></textarea><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
+  <div class="card chatbox"><textarea id="chatIn" class="ai-in" placeholder="Hỏi về công thức này"></textarea><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn pri" id="sendBtn" data-act="send">${UI.busy ? '■ Dừng' : 'Gửi'}</button></div></div>`;
 }
 async function sendAI(text, extra) {
   const r = cur(); if (!r) return;
@@ -825,11 +825,11 @@ function openSettings() {
   modal(`<h2>⚙ Cài đặt AI</h2>
   <label class="sm"><b>Khoá OpenRouter</b></label>
   <input type="password" id="sKey" value="${esc(ST.apiKey)}" placeholder="sk-or-..." autocomplete="off">
-  <label class="sm"><b>Mô hình AI</b></label>
+  <label class="sm"><b>Mô hình</b></label>
   <input type="text" id="sModel" value="${esc(ST.model)}">
   <div class="row" style="margin-top:8px"><button class="btn sm" id="sLoad">Chọn từ danh sách</button><span class="xs mut" id="sModelMsg"></span></div>
   <input type="text" id="sSearch" placeholder="Tìm mô hình: claude, gpt, gemini, free…" style="display:none;margin-top:8px"><div class="models" id="sList" style="display:none"></div>
-  <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="sWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Cho AI tìm trên mạng</b></span></label>
+  <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="sWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm trên mạng</b></span></label>
   <label class="sm" style="display:block;margin-top:14px"><b>Giới thiệu ngắn về bạn / cửa hàng</b></label>
   <textarea id="sAbout" style="min-height:70px">${esc(ST.about)}</textarea>
   <div class="row" style="margin-top:14px"><button class="btn" id="sTest">Kiểm tra kết nối</button><span class="sm" id="sMsg"></span><span class="sp"></span><button class="btn" id="sCancel">Đóng</button><button class="btn pri" id="sSave">Lưu</button></div>`);
@@ -1034,7 +1034,7 @@ function openMat(id, preset) {
     ${m && m.history?.length ? `<div class="xs mut" style="margin-top:10px">Giá trước đây: ${m.history.slice(-5).reverse().map(h => `${fmtMoney(h.price)} (${fmtDay(h.ts)})`).join(' · ')}</div>` : ''}
     <div class="row" style="margin-top:14px">${m ? '<button class="btn danger" id="mDel">Xoá</button>' : ''}<span class="sp"></span><button class="btn" id="mNo">Huỷ</button><button class="btn pri" id="mYes">Lưu</button></div>`);
   const cur2 = () => ({ price: parseQty($('#mPrice').value), unit: $('#mUnit').value.trim(), perG: parseQty($('#mPerG').value) || null, dens: parseQty($('#mDens').value) || null, pieces: (parseQty($('#mPcG').value) > 0 && $('#mPcU').value.trim()) ? { unit: $('#mPcU').value.trim(), g: parseQty($('#mPcG').value) } : null });
-  const tg = () => { const k = unitInfo($('#mUnit').value).k; $('#mG').style.display = isWV(k) ? 'none' : 'block'; $('#mD').style.display = k === 'v' ? 'block' : 'none'; $('#mP').style.display = isWV(k) ? 'block' : 'none'; $('#mU2').textContent = $('#mUnit').value || 'đơn vị'; const t = normMat({ ...cur2() }); $('#mStd').textContent = t.ppb != null ? fmtPpb(t) : 'nhập giá và đơn vị để xem'; };
+  const tg = () => { const k = unitInfo($('#mUnit').value).k; $('#mG').style.display = isWV(k) ? 'none' : 'block'; $('#mD').style.display = k === 'v' ? 'block' : 'none'; $('#mP').style.display = isWV(k) ? 'block' : 'none'; $('#mU2').textContent = $('#mUnit').value || 'đơn vị'; const t = normMat({ ...cur2() }); $('#mStd').textContent = t.ppb != null ? fmtPpb(t) : '-'; };
   ['#mUnit', '#mPrice', '#mPerG', '#mDens', '#mPcG', '#mPcU'].forEach(s => $(s).oninput = tg); tg(); $('#mNo').onclick = closeModal;
   $('#mYes').onclick = () => {
     const name = $('#mName').value.trim(), f = cur2(), note = $('#mNote').value.trim(), est = $('#mEst').checked;
@@ -1074,7 +1074,7 @@ function recipeFromAI(o) {
   const d = { fromId: null, sources: cleanSources(o.sources), yq: fmtQty(parseQty(o.yield?.qty)), yu: String(o.yield?.unit || ''), steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || ''), notes: String(o.notes || ''), changeNote: '', baseId: null,
     ings: o.ingredients.map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
   const ai = o.stepsSource === 'ai', web = o.stepsSource === 'web' || d.sources.length > 0;
-  const v = draftToVersion(r, d); v.changeNote = web ? 'Tìm trên mạng bằng AI' : 'Nhập bằng AI'; r.versions.push(v); r.mainId = v.id; return r;
+  const v = draftToVersion(r, d); v.changeNote = web ? 'Tìm trên mạng' : 'Bản đầu tiên'; r.versions.push(v); r.mainId = v.id; return r;
 }
 const fileToDataUrl = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(f); });
 function fileToImage(file) {
@@ -1130,7 +1130,7 @@ function openNewRecipe() {
   UI.att = [];
   modal(`<h2>＋ Công thức mới</h2>
     <textarea id="nTxt" class="ai-in" placeholder="Tên món và mô tả, hoặc dán công thức"></textarea>
-    <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="nWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm công thức trên mạng</b></span></label>
+    <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="nWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm trên mạng</b></span></label>
     <div class="row" style="margin:10px 0">${attBtn('nfile', false)}</div>
     <div class="row" id="nAtt"></div>
     <div class="row" style="margin-top:12px"><span class="sm" id="nMsg"></span><span class="sp"></span><button class="btn pri" id="nGo">✨ Tạo công thức</button></div>`);
@@ -1138,21 +1138,21 @@ function openNewRecipe() {
   $('#nTxt').addEventListener('input', () => { if (webTouched) return; const t = $('#nTxt').value; $('#nWeb').checked = ST.web !== false && !(t.length > 80 && (t.match(/\d/g) || []).length >= 4); });
   $('#nGo').onclick = async () => {
     const t = $('#nTxt').value.trim(); if (!t && !UI.att.length) return toast('Hãy gõ công thức hoặc đính kèm ảnh / PDF');
-    if (!ST.apiKey) { closeModal(); toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
-    const btn = $('#nGo'), msg = $('#nMsg'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'AI đang đọc… (ảnh / PDF có thể mất 10 đến 30 giây)';
+    if (!ST.apiKey) { closeModal(); toast('Cần dán khoá OpenRouter'); return openSettings(); }
+    const btn = $('#nGo'), msg = $('#nMsg'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'Đang tạo…';
     try {
       const arch = UI.att.length ? archiveAtts(UI.att.slice()) : null;
       const { parts, extra } = userParts(t || 'Hãy đọc công thức trong ảnh / file đính kèm.', UI.att);
       const web = $('#nWeb').checked, sys = EXTRACT_PROMPT + catHint() + (web ? EXTRACT_WEB : '');
-      if (web) msg.textContent = 'AI đang tìm công thức trên mạng… (có thể mất 20 đến 60 giây)';
+      if (web) msg.textContent = 'Đang tìm…';
       const { text, cites } = await askOnce([{ role: 'system', content: sys }, { role: 'user', content: parts }], web ? forceWeb(extra) : extra);
       let list = extractRecipes(text), cites2 = cites, raw = text;
       if (!list.length && text.trim()) { /* AI trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
-        msg.textContent = 'AI trả lời chưa đúng dạng, đang sắp xếp lại…';
+        msg.textContent = 'Đang sắp xếp lại…';
         const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT + catHint() }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên số liệu, giữ trường sources nếu có). Chỉ trả JSON.' }]);
         list = extractRecipes(fix.text); raw = text;
       }
-      if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error(raw.trim() ? 'AI có trả lời nhưng không có công thức dùng được. AI nói: “' + raw.trim().slice(0, 220) + '”. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt AI”.' : 'AI không trả về gì (mô hình có thể không hỗ trợ tìm web hoặc đang quá tải). Thử đổi mô hình ở “⚙ Cài đặt AI”.');
+      if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt AI”.');
       const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
       toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức` : 'Đã tạo công thức');
     } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt AI”.' : friendly(e); }
@@ -1211,11 +1211,11 @@ const ACT = {
   agSend: () => { if (UI.ag.busy) return UI.ag.abort?.abort(); const t = $('#agIn'); const v = t.value.trim(); if (!v && !UI.ag.att.length) return; t.value = ''; t.style.height = ''; agentSend(v); },
   agConfirm: d => agentConfirm(+d.m, d.a), agSkip: d => agentSkip(+d.m, d.a),
   agChip: d => agentSend(AG_CHIPS[+d.id]),
-  agClear: async () => { if (await confirmBox('Xoá hội thoại?', 'Toàn bộ hội thoại với trợ lý AI sẽ bị xoá. Dữ liệu công thức không bị ảnh hưởng.', 'Xoá', true)) { S.agent.chat = []; agSave(); agDraw(); } },
-  agWeb: () => { ST.web = ST.web === false; saveSettings(); agDraw(); toast(ST.web ? 'AI được phép tìm trên mạng' : 'Đã tắt tìm trên mạng'); },
+  agClear: async () => { if (await confirmBox('Xoá hội thoại?', 'Xoá toàn bộ hội thoại. Công thức không bị ảnh hưởng.', 'Xoá', true)) { S.agent.chat = []; agSave(); agDraw(); } },
+  agWeb: () => { ST.web = ST.web === false; saveSettings(); agDraw(); toast(ST.web ? 'Đã bật tìm trên mạng' : 'Đã tắt tìm trên mạng'); },
   agOpenRecipe: d => { if (matchMedia('(max-width:820px)').matches) agentOpen(false); selectRecipe(d.id); },
   rmAgAtt: d => { UI.ag.att.splice(+d.id, 1); drawAgAtt(); },
-  findImg: async d => { const r = cur(); if (!r) return; if (!ST.apiKey) return openSettings(); const n = await findImages(r); if (n) toast(`AI đã thêm ${n} ảnh`); },
+  findImg: async d => { const r = cur(); if (!r) return; if (!ST.apiKey) return openSettings(); const n = await findImages(r); if (n) toast(`Đã thêm ${n} ảnh`); },
   delImg: d => { const r = cur(); r.images = (r.images || []).filter(i => i.id !== d.id); if (r.coverId === d.id) r.coverId = null; r.updatedAt = Date.now(); save(); renderMain(); },
   coverImg: d => { const r = cur(); r.coverId = d.id; r.updatedAt = Date.now(); save(); renderMain(); },
   zoomImg: d => zoomImg(cur(), d.id),
@@ -1261,13 +1261,13 @@ const ACT = {
   mmDo: d => { closeModal(); ACT[d.id] && ACT[d.id]({}); },
   quick: d => sendAI(QUICK[+d.id][1]),
   send: () => { if (UI.busy) return UI.abort?.abort(); const t = $('#chatIn'); const v = t.value.trim(); if (!v) return; t.value = ''; t.style.height = ''; sendAI(v); },
-  clearChat: async () => { if (await confirmBox('Xoá hội thoại?', 'Toàn bộ câu hỏi/đáp với AI của công thức này sẽ bị xoá (các ghi chú đã ghim vẫn giữ).', 'Xoá', true)) { cur().chat = []; save(); renderMain(); } },
+  clearChat: async () => { if (await confirmBox('Xoá hội thoại?', 'Xoá toàn bộ hội thoại (ghi chú đã ghim vẫn giữ).', 'Xoá', true)) { cur().chat = []; save(); renderMain(); } },
   pin: d => { const r = cur(), m = r.chat[+d.id], v = viewedV(r); if (!v) return toast('Chưa có phiên bản để ghim'); (v.pins = v.pins || []).push({ text: m.content, ts: Date.now(), model: m.model }); save(); toast(`Đã ghim vào v${v.no} (xem ở tab Công thức)`); },
   unpin: d => { viewedV(cur()).pins.splice(+d.id, 1); save(); renderMain(); },
   proposal: d => { const r = cur(), o = extractJSON(r.chat[+d.id].content), v = viewedV(r); if (!o) return;
-    r.draft = { fromId: v?.id || null, yq: fmtQty(parseQty(o.yield?.qty)), yu: o.yield?.unit || v?.yield?.unit || '', steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || v?.steps || ''), notes: o.notes ?? v?.notes ?? '', changeNote: o.changeNote ? 'Đề xuất của AI: ' + o.changeNote : 'Theo đề xuất của AI', baseId: null,
+    r.draft = { fromId: v?.id || null, yq: fmtQty(parseQty(o.yield?.qty)), yu: o.yield?.unit || v?.yield?.unit || '', steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || v?.steps || ''), notes: o.notes ?? v?.notes ?? '', changeNote: o.changeNote || 'Đề xuất', baseId: null,
       ings: o.ingredients.map(i => { const old = v?.ings.find(x => norm(x.name) === norm(i.name)); return { id: old?.id || uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || old?.unit || ''), price: fmtQty(old ? parseQty(old.price) : S.prices[norm(i.name)]), note: String(i.note || old?.note || '') }; }).concat([blankIng()]) };
-    UI.editing = true; UI.tab = 'view'; save(); renderMain(); toast('Đã tạo bản nháp - xem lại rồi bấm "Lưu thành phiên bản mới"'); },
+    UI.editing = true; UI.tab = 'view'; save(); renderMain(); toast('Đã tạo bản nháp'); },
 };
 document.addEventListener('click', e => { if (e.target.closest('a[href]')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f && RO() && RO_BLOCK.has(b.dataset.act)) return toast(RO_MSG); if (f) f(b.dataset, b, e); });
 document.addEventListener('input', e => {
@@ -1324,32 +1324,32 @@ function diffHtml(A, B) {
 }
 function openBar(mode) {
   UI.barMode = mode; UI.bar = null; UI.barAtt = [];
-  modal(`<h2>${mode === 'edit' ? '✨ Sửa công thức bằng AI' : '✨ Thêm / đổi giá nguyên vật liệu'}</h2><div id="barWrap">${barHtml(mode)}</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="barClose">Đóng</button></div>`);
+  modal(`<h2>${mode === 'edit' ? '✨ Sửa công thức' : '✨ Thêm / đổi giá nguyên vật liệu'}</h2><div id="barWrap">${barHtml(mode)}</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="barClose">Đóng</button></div>`);
   const t = $('[data-f=bartxt]'); if (t) t.focus();
 }
 function refreshBar() { const w = $('#barWrap'); if (w) w.innerHTML = barHtml(UI.barMode); }
 function barHtml(mode) {
-  const ph = mode === 'edit' ? 'Ví dụ: giảm đường còn 60g, nướng 160 độ 25 phút' : 'Ví dụ: bơ lạt 180k một kg, trứng 3.800 một quả';
+  const ph = mode === 'edit' ? 'giảm đường còn 60g' : 'bơ lạt 180k một kg';
   const busy = UI.bar && UI.bar.busy;
   return `<div class="card aibar"><textarea data-f="bartxt" class="ai-in" placeholder="${esc(ph)}">${esc(UI.barTxt)}</textarea>
     <div class="row" style="margin-top:8px">${attBtn('barimg')}<span id="barAtt" class="row">${attChips(UI.barAtt, 'rmBarAtt')}</span><span class="sp"></span>
-    <button class="btn pri" data-act="${mode === 'edit' ? 'barSend' : 'matBarSend'}" ${busy ? 'disabled' : ''}>${busy ? 'AI đang đọc…' : '✨ Gửi'}</button></div></div>${barOutHtml()}`;
+    <button class="btn pri" data-act="${mode === 'edit' ? 'barSend' : 'matBarSend'}" ${busy ? 'disabled' : ''}>${busy ? 'Đang đọc…' : '✨ Gửi'}</button></div></div>${barOutHtml()}`;
 }
 function barOutHtml() {
   const b = UI.bar; if (!b) return '';
-  if (b.busy) return '<div class="card sm mut">AI đang xử lý, chờ vài giây…</div>';
+  if (b.busy) return '<div class="card sm mut">Đang xử lý…</div>';
   if (b.kind === 'err') return `<div class="banner" style="border-radius:10px;margin-bottom:12px">${esc(b.msg)}<button class="btn sm" data-act="barClose">Đóng</button></div>`;
   if (b.kind === 'answer') return `<div class="card">${md(b.reply)}<div class="row"><button class="btn sm" data-act="barClose">Đóng</button></div></div>`;
   if (b.kind === 'edit') {
     const d = diffHtml(b.base, b.pv), c0 = stats(b.base.ings), c1 = stats(b.pv.ings);
-    return `<div class="card" style="border-color:#ecc9b6"><b>✨ AI đề xuất</b> ${esc(b.reply || '')}
-      <div style="margin:8px 0">${d.changed ? d.html : '<div class="sm mut">AI không thấy chỗ nào cần đổi.</div>'}</div>
+    return `<div class="card" style="border-color:#ecc9b6"><b>✨ Đề xuất</b> ${esc(b.reply || '')}
+      <div style="margin:8px 0">${d.changed ? d.html : '<div class="sm mut">Không có gì cần đổi.</div>'}</div>
       ${c0.hasCost && c1.hasCost && d.changed ? `<div class="sm">Giá thành: ${fmtMoney(c0.cost)} → <b>${fmtMoney(c1.cost)}</b></div>` : ''}
-      <div class="row" style="margin-top:10px">${d.changed ? `<button class="btn pri" data-act="barApply">💾 Lưu thành phiên bản mới</button>` : ''}<button class="btn" data-act="barClose">${d.changed ? 'Bỏ đề xuất' : 'Đóng'}</button></div></div>`;
+      <div class="row" style="margin-top:10px">${d.changed ? `<button class="btn pri" data-act="barApply">💾 Lưu</button>` : ''}<button class="btn" data-act="barClose">${d.changed ? 'Bỏ' : 'Đóng'}</button></div></div>`;
   }
   if (b.kind === 'mat') {
-    if (!b.items.length) return `<div class="card sm">AI không tìm thấy giá nào để cập nhật. <button class="btn sm" data-act="barClose">Đóng</button></div>`;
-    return `<div class="card" style="border-color:#ecc9b6"><b>✨ AI sẽ cập nhật ${b.items.length} nguyên vật liệu</b> ${esc(b.reply || '')}
+    if (!b.items.length) return `<div class="card sm">Không tìm thấy giá nào. <button class="btn sm" data-act="barClose">Đóng</button></div>`;
+    return `<div class="card" style="border-color:#ecc9b6"><b>✨ Cập nhật ${b.items.length} nguyên vật liệu</b> ${esc(b.reply || '')}
       <div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${b.items.map(x => `<tr><td><b>${esc(x.name)}</b>${x.old ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num mut">${x.old && x.old.price != null ? fmtMoney(x.old.price) + ' / ' + esc(x.old.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`).join('')}</tbody></table></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="matApply">✔ Cập nhật bảng giá</button><button class="btn" data-act="barClose">Bỏ</button></div></div>`;
   }
@@ -1370,7 +1370,7 @@ function versionFromAI(r, base, o) {
 }
 async function barRun(mode) {
   const t = UI.barTxt.trim(); if (!t && !UI.barAtt.length) return toast('Hãy gõ yêu cầu hoặc đính kèm ảnh');
-  if (!ST.apiKey) { toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
+  if (!ST.apiKey) { toast('Cần dán khoá OpenRouter'); return openSettings(); }
   const r = cur(), base = r && viewedV(r); if (mode === 'edit' && !base) return toast('Công thức chưa có nội dung');
   const atts = [...UI.barAtt]; UI.bar = { busy: true }; refreshBar(); if (atts.length) archiveAtts(atts);
   try {
@@ -1379,7 +1379,7 @@ async function barRun(mode) {
     else { sys = MAT_PROMPT(); text = t || '(xem ảnh đính kèm)'; }
     const { parts, extra } = userParts(text, atts);
     const res = await (mode === 'mat' ? askWeb : askOnce)([{ role: 'system', content: sys }, { role: 'user', content: parts }], extra);
-    const o = parseObj(res.text); if (!o) throw new Error('AI trả lời chưa đúng dạng. Thử nói rõ hơn, hoặc đổi mô hình ở “⚙ Cài đặt AI”.');
+    const o = parseObj(res.text); if (!o) throw new Error('Chưa hiểu yêu cầu. Thử nói rõ hơn.');
     if (mode === 'edit') {
       if (o.intent === 'edit' && Array.isArray(o.ingredients) && o.ingredients.length) UI.bar = { kind: 'edit', base, pv: versionFromAI(r, base, o), reply: o.reply, changeNote: o.changeNote };
       else UI.bar = { kind: 'answer', reply: o.reply || res.text };
@@ -1591,7 +1591,7 @@ let agSaveT;
 const agSave = () => { clearTimeout(agSaveT); agSaveT = setTimeout(() => { store.set(DBK(), S).catch(() => {}); }, 400); };
 async function agentSend(text) {
   const ag = UI.ag; text = String(text || '').trim(); if ((!text && !ag.att.length) || ag.busy) return;
-  if (!ST.apiKey) { toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
+  if (!ST.apiKey) { toast('Cần dán khoá OpenRouter'); return openSettings(); }
   const atts = ag.att.splice(0), chat = S.agent.chat; if (atts.length) archiveAtts(atts);
   chat.push({ role: 'user', content: text, ts: Date.now(), att: atts.map(a => a.name) });
   const msg = { role: 'assistant', content: '', ts: Date.now(), model: ST.model, streaming: true, actions: [] }; chat.push(msg);
@@ -1655,7 +1655,7 @@ function agCard(mi, a) {
     body = `<div class="xs mut">${esc(d.category || 'Chưa phân loại')}${d.yield?.qty ? ' · làm ra ' + fmtQty(parseQty(d.yield.qty)) + ' ' + esc(d.yield.unit || '') : ''}</div>
       <div class="sm" style="margin:6px 0">${d.ingredients.map(i => `${esc(i.name)} ${fmtQty(parseQty(i.qty))} ${esc(i.unit || '')}`.trim()).join(', ')}</div>
       <div class="xs mut">${(Array.isArray(d.steps) ? d.steps : String(d.steps || '').split('\n')).filter(Boolean).length} bước làm</div>
-      ${miss.length ? `<div class="xs" style="margin-top:6px;color:var(--warn)">${miss.length} nguyên vật liệu chưa có trong bảng giá (${esc(miss.map(i => i.name).join(', '))}). Sau khi xác nhận, mình tự thêm và tìm giá ước tính.</div>` : ''}`;
+      ${miss.length ? `<div class="xs" style="margin-top:6px;color:var(--warn)">Chưa có giá: ${esc(miss.map(i => i.name).join(', '))}.</div>` : ''}`;
   } else if (a.type === 'update_materials') {
     title = `Cập nhật ${a.items.length} nguyên vật liệu`;
     body = `<div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${a.items.map(x => { const o = matFor(x.name); return `<tr><td><b>${esc(x.name)}</b>${o ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num mut">${o && o.price != null ? fmtMoney(o.price) + ' / ' + esc(o.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`; }).join('')}</tbody></table></div>`;
@@ -1687,10 +1687,10 @@ function agentOpen(on) {
 }
 function agentMount() {
   if ($('#agent')) return;
-  document.body.insertAdjacentHTML('beforeend', `<button id="agFab" data-act="agOpen" aria-label="Mở trợ lý AI" title="Trợ lý AI">${icoSvg('spark')}</button><div id="agScrim" data-act="agClose"></div>
-    <aside id="agent" aria-label="Trợ lý AI"><div class="agh"><b class="sp">${icoSvg('spark')} Trợ lý AI</b><button class="btn sm" id="agWebBtn" data-act="agWeb" title="Cho AI tìm trên web (tốn thêm phí nhỏ)"></button><button class="btn sm icon" data-act="agClear" title="Xoá hội thoại" aria-label="Xoá hội thoại">${icoSvg('trash')}</button><button class="btn sm icon" data-act="agClose" title="Đóng" aria-label="Đóng">${icoSvg('x')}</button></div>
+  document.body.insertAdjacentHTML('beforeend', `<button id="agFab" data-act="agOpen" aria-label="Mở trợ lý" title="Trợ lý">${icoSvg('spark')}</button><div id="agScrim" data-act="agClose"></div>
+    <aside id="agent" aria-label="Trợ lý"><div class="agh"><b class="sp">${icoSvg('spark')} Trợ lý</b><button class="btn sm" id="agWebBtn" data-act="agWeb" title="Tìm trên web"></button><button class="btn sm icon" data-act="agClear" title="Xoá hội thoại" aria-label="Xoá hội thoại">${icoSvg('trash')}</button><button class="btn sm icon" data-act="agClose" title="Đóng" aria-label="Đóng">${icoSvg('x')}</button></div>
     <div id="agLog" class="agl chat"></div>
-    <div class="agc"><div class="row" id="agAtt"></div><textarea id="agIn" class="ai-in" placeholder="Hỏi, nhờ sửa công thức, thêm món mới, tìm giá…"></textarea>
+    <div class="agc"><div class="row" id="agAtt"></div><textarea id="agIn" class="ai-in" placeholder="Nhập yêu cầu…"></textarea>
     <div class="row" style="margin-top:8px">${attBtn('agimg')}<span class="sp"></span><button class="btn pri" id="agSend" data-act="agSend"></button></div></div></aside>`);
   agDraw(); if (UI.ag.open) agentOpen(true);
 }
@@ -1830,7 +1830,7 @@ const permList = async id => ((await gx(`${DRIVE}/${id}/permissions?fields=permi
 const shareTargets = () => [WS().sheetId, WS().sub && WS().folderId].filter(Boolean);
 async function wsMembersLoad() {
   const box = $('#wsMem'), w = WS(); if (!box || w.role !== 'owner') return;
-  if (!CFG.GOOGLE_CLIENT_ID || !w.sheetId) { box.innerHTML = '<div class="sm mut">Chưa kết nối Google nên chưa mời được.</div>'; return; }
+  if (!CFG.GOOGLE_CLIENT_ID || !w.sheetId) { box.innerHTML = '<div class="sm mut">Chưa kết nối Google.</div>'; return; }
   box.innerHTML = '<div class="sm mut">Đang tải thành viên…</div>';
   try {
     await getToken(false); const list = await permList(w.sheetId);
@@ -1919,10 +1919,10 @@ async function pickDocs(kind, parentId, mimes) {
 }
 const pickReady = () => { if (!CFG.GOOGLE_CLIENT_ID || !USER) { toast('Chưa kết nối Google'); return false; } if (!CFG.GOOGLE_API_KEY) { toast('Chưa cấu hình khoá Google Picker (GOOGLE_API_KEY)'); return false; } return true; };
 function wsJoinOpen() {
-  modal(`<h2>Tham gia workspace</h2><div class="sm" style="margin:6px 0 12px">Chọn bảng tính của workspace được chia sẻ cho bạn.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" data-act="wsJoinGo">Chọn bảng tính</button></div>`);
+  modal(`<h2>Tham gia workspace</h2><div class="row" style="justify-content:flex-end"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" data-act="wsJoinGo">Chọn bảng tính</button></div>`);
 }
 let JOIN_RES = null;
-const joinAsk = media => new Promise(res => { JOIN_RES = res; modal(`<h2>Thư mục ảnh</h2><div class="sm" style="margin:6px 0 12px">Chọn thư mục “${esc(media.name || 'ảnh của workspace')}” để thêm ảnh vào workspace.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="wsJoinSkip">Bỏ qua</button><button class="btn pri" data-act="wsJoinFolder">Chọn thư mục</button></div>`); });
+const joinAsk = media => new Promise(res => { JOIN_RES = res; modal(`<h2>Thư mục ảnh</h2><div class="sm" style="margin:6px 0 12px">“${esc(media.name || 'Thư mục ảnh')}”</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="wsJoinSkip">Bỏ qua</button><button class="btn pri" data-act="wsJoinFolder">Chọn thư mục</button></div>`); });
 async function wsJoinGo() {
   if (!pickReady()) return;
   try {
@@ -1960,11 +1960,11 @@ function wsManageOpen() {
   const w = WS(), own = w.role === 'owner';
   modal(`<h2>Quản lý workspace</h2>
     ${own ? `<div class="row"><input id="wsName" class="sp" value="${esc(w.name)}" maxlength="60" autocomplete="off"><button class="btn" data-act="wsRenameDo">Lưu tên</button></div>` : `<div class="row"><b class="sp">${esc(w.name)}</b></div>`}
-    <div class="sm mut" style="margin:8px 0">Chủ: ${esc(w.ownerEmail || '-')} · Vai trò của bạn: <b>${ROLE_VI[w.role]}</b></div>
+    <div class="sm mut" style="margin:8px 0">Chủ: ${esc(w.ownerEmail || '-')}</div>
     <div id="wsMem"></div>
     ${CFG.GOOGLE_API_KEY && w.role !== 'owner' ? `<div class="row" style="margin-top:10px">${w.folderId ? '<button class="btn" data-act="wsPickImages">Chọn ảnh gốc để xem</button>' : S.meta.media?.id ? '<button class="btn" data-act="wsPickFolder">Chọn thư mục ảnh</button>' : ''}</div>` : ''}
     <div class="row" style="margin-top:12px"><button class="btn danger" data-act="wsLeave">Gỡ khỏi danh sách</button><span class="sp"></span><button class="btn" data-act="mmClose">Đóng</button></div>
-    <div class="xs mut" style="margin-top:8px">Chỉ gỡ khỏi danh sách trên máy này. Dữ liệu trên Drive và trong máy vẫn giữ.</div>`);
+`);
   wsMembersLoad();
 }
 
