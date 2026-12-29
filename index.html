@@ -704,7 +704,7 @@ const subMap = (r, v) => { if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== 
 function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const over = subMap(r, v), st = stats(v.ings, UI.scale, v.baseId, over), st0 = over ? stats(v.ings, UI.scale, v.baseId) : st, yq = v.yield?.qty;
-  return (r.draft ? `<div class="banner" style="border-radius:10px;margin-bottom:12px;border:1px solid #ecd9a7">Có bản đang sửa dở.<button class="btn sm pri" data-act="resumeEdit">Tiếp tục sửa</button><button class="btn sm" data-act="dropDraft">Bỏ bản sửa dở</button></div>` : '') + `${galleryHtml(r)}
+  return `${galleryHtml(r)}
     <div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}</div>
       ${table(st.rows, { showCost: st.hasCost || st0.hasCost, hasBase: !!v.baseId, orig: over ? st0.rows : null })}
       ${missingHtml(st)}
@@ -1599,7 +1599,7 @@ const ACT = {
   fav: () => { const r = cur(); r.fav = !r.fav; r.updatedAt = Date.now(); save(); render(); },
   archiveRecipe: () => { const r = cur(); r.archived = !r.archived; save(); toast(r.archived ? 'Đã chuyển vào Lưu trữ' : 'Đã khôi phục'); if (r.archived) { UI.sel = null; UI.mobile = false; } render(); },
   delRecipe: async () => { const r = cur(); if (await confirmBox('Xoá hẳn công thức?', `Xoá <b>${esc(r.name)}</b> cùng toàn bộ ${r.versions.length} phiên bản. <b>Không thể hoàn tác.</b>`, 'Xoá hẳn', true)) { (S.meta.deleted = S.meta.deleted || {})[r.id] = Date.now(); S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; save(); render(); } },
-  edit: () => { UI.sub = null; const r = cur(), v = viewedV(r); r.draft = v ? draftFrom(v) : blankDraft(); UI.editing = true; save(); renderMain(); },
+  edit: () => { UI.sub = null; const r = cur(), v = viewedV(r); if (!r.draft) r.draft = v ? draftFrom(v) : blankDraft(); UI.editing = true; save(); renderMain(); },
   editFrom: d => { UI.sub = null; const r = cur(), v = verById(r, d.id); r.draft = draftFrom(v); UI.editing = true; UI.tab = 'view'; save(); renderMain(); },
   cancelEdit: async () => { const r = cur(); if (!(await confirmBox('Bỏ chỉnh sửa?', 'Các thay đổi chưa lưu sẽ mất.', 'Bỏ chỉnh sửa', true))) return; r.draft = null; UI.editing = false; if (!r.versions.length) { S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; } save(); render(); },
   commit: commitDraft,
