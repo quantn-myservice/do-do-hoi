@@ -70,6 +70,7 @@ textarea{resize:vertical;min-height:90px}
 .item b{display:block}
 .side-bot{border-top:1px solid var(--line);padding:10px;display:flex;gap:6px;flex-wrap:wrap}
 .status{font-size:12px;color:var(--mut);padding:0 12px 8px}
+.catr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.catr:last-child{border-bottom:0}.catn{min-width:0;border-color:transparent;background:transparent}.catn:hover,.catn:focus{border-color:var(--line);background:#fff}.catf{max-width:42%;flex:none;width:auto}
 .robar{position:sticky;top:0;z-index:6;height:30px;line-height:30px;padding:0 var(--gx,16px);background:#efe9e2;color:#5b4a3c;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
 .banner{background:var(--warn2);color:var(--warn);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #ecd9a7}
 .head{padding:18px 22px 0;background:var(--bg);position:sticky;top:0;z-index:5}
@@ -534,12 +535,20 @@ function draftToVersion(r, d) {
     yield: { qty: parseQty(d.yq), unit: d.yu.trim() }, sources: d.sources || [], steps: d.steps.trim(), notes: d.notes.trim(), baseId: d.baseId || null, changeNote: '', pins: [],
     ings: d.ings.filter(i => i.name.trim() || i.qty.trim()).map(i => ({ id: i.id, name: i.name.trim(), qty: parseQty(i.qty), unit: i.unit.trim(), price: parseQty(i.price), note: i.note.trim() })) };
 }
+/* Phần khác mà compareVersions chưa đếm: giá nhập tay, ghi chú dòng, nguyên liệu gốc, nguồn */
+function extraChanged(a, b) {
+  const key = v => JSON.stringify([v.baseId || null, (v.sources || []).map(s => s.url || s.title || s), v.ings.map(i => [norm(i.name), i.price ?? null, (i.note || '').trim()])]);
+  return key(a) !== key(b);
+}
 function commitDraft() {
   const r = cur(), d = r.draft; if (!r || !d) return;
   const v = draftToVersion(r, d);
   if (!v.ings.length) return toast('Hãy nhập ít nhất một nguyên liệu');
   const prev = d.fromId ? verById(r, d.fromId) : null;
-  if (prev && compareVersions(prev, v).changed === 0) return toast('Chưa có gì khác so với bản ' + 'v' + prev.no + ' - chưa cần lưu bản mới');
+  if (prev && compareVersions(prev, v).changed === 0 && !extraChanged(prev, v)) {
+    /* Tên, nhóm, nhãn là thông tin của công thức (đã ghi ngay khi gõ), không phải của phiên bản: không tạo bản mới */
+    r.draft = null; r.updatedAt = Date.now(); UI.editing = false; UI.tab = 'view'; save(); render(); return toast('Đã lưu');
+  }
   v.changeNote = d.changeNote.trim() || (prev ? autoNote(prev, v) : 'Bản đầu tiên');
   r.versions.push(v); r.mainId = v.id; r.draft = null; r.updatedAt = Date.now();
   UI.viewVer = v.id; UI.editing = false; UI.tab = 'view'; save(); render(); toast(`Đã lưu phiên bản v${v.no}`); ensureMaterials(r, v).catch(() => {});
@@ -562,6 +571,7 @@ function renderSide() { const a = $('aside'); if (a) a.innerHTML = sideHtml(); r
 function recipeCards() {
   const q = norm(UI.q);
   let list = S.recipes.filter(r => UI.filter === 'arch' ? r.archived : !r.archived && (UI.filter !== 'fav' || r.fav));
+  if (UI.cat) list = list.filter(r => norm(r.category) === norm(UI.cat));
   if (q) list = list.filter(r => norm([r.name, r.category, r.tags.join(' '), ...r.versions.flatMap(v => v.ings.map(i => i.name))].join(' ')).includes(q));
   list.sort((a, b) => b.updatedAt - a.updatedAt);
   if (!list.length) return `<div class="empty sm" style="grid-column:1/-1">${S.recipes.length ? 'Không có công thức nào ở mục này.' : 'Chưa có công thức nào.<br><br><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button> <button class="btn" data-act="sample">Thêm công thức mẫu để xem thử</button>'}</div>`;
@@ -570,13 +580,13 @@ function recipeCards() {
 }
 function listPageHtml() {
   return `<div class="head pb"><div class="row"><h2 class="sp">📖 Công thức</h2><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button></div>
-    <input type="text" style="margin-top:16px" placeholder="Tìm tên món, nguyên liệu…" value="${esc(UI.q)}" data-f="search">
+    <div class="row" style="margin-top:16px;flex-wrap:nowrap"><input type="text" class="sp" placeholder="Tìm tên món, nguyên liệu…" value="${esc(UI.q)}" data-f="search">${S.cats?.length ? catSelectHtml(UI.cat, 'data-f="catFilter" aria-label="Nhóm món" class="catf"').replace('<option value="">Chưa phân loại</option>', '<option value="">Tất cả nhóm</option>').replace(/<option value="__new">[^<]*<\/option>/, '') : ''}</div>
     <div class="filters">${[['active', 'Đang dùng'], ['fav', '★ Yêu thích'], ['arch', 'Lưu trữ']].map(([k, l]) => `<button class="${UI.filter === k ? 'on' : ''}" data-act="filter" data-id="${k}">${l}</button>`).join('')}</div></div>
     <div class="body"><div class="rgrid" id="rlist">${recipeCards()}</div></div>`;
 }
 function sideHtml() {
   const nv = (k, ic, l) => `<button class="navi ${UI.page === k ? 'on' : ''}" data-act="page" data-id="${k}"><span class="ni">${ic}</span>${l}</button>`;
-  return `<div class="side-brand">Ví công thức</div><nav class="snav" style="padding-top:14px">${nv('recipes', '📖', 'Công thức')}${nv('materials', '🧂', 'Nguyên vật liệu')}</nav>
+  return `<div class="side-brand">Ví công thức</div><nav class="snav" style="padding-top:14px">${nv('recipes', '📖', 'Công thức')}${nv('materials', '🧂', 'Nguyên vật liệu')}${nv('cats', '🏷', 'Nhóm món')}</nav>
     <div style="flex:1"></div>
     <div class="side-foot"><button class="btn" style="width:100%;justify-content:center" data-act="settings">⚙ Cài đặt AI</button></div>`;
 }
@@ -593,6 +603,7 @@ function bannerHtml() {
 function renderMain() {
   const m = $('#main'); if (!m) return; const sc = m.scrollTop; const r = cur();
   if (UI.page === 'materials') { m.innerHTML = bannerHtml() + matPageHtml(); m.scrollTop = sc; return; }
+  if (UI.page === 'cats') { m.innerHTML = bannerHtml() + catsPageHtml(); m.scrollTop = sc; return; }
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
   const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi AI']];
   m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
@@ -630,7 +641,7 @@ function editorHtml(r) {
   const prev = d.fromId ? verById(r, d.fromId) : null;
   return `<div class="card"><h3 style="margin-top:0">${prev ? `Đang sửa từ bản v${prev.no} - khi lưu sẽ thành phiên bản mới` : 'Công thức mới'}</h3>
     <div class="row"><div class="sp" style="min-width:200px"><label class="xs mut">Tên công thức</label><input data-f="name" value="${esc(r.name)}"></div>
-    <div class="sp" style="min-width:160px"><label class="xs mut">Phân loại</label><input data-f="category" value="${esc(r.category)}"></div>
+    <div class="sp" style="min-width:160px"><label class="xs mut">Nhóm món</label>${catSelectHtml(r.category, 'data-f="category"')}</div>
     <div class="sp" style="min-width:160px"><label class="xs mut">Nhãn</label><input data-f="tags" value="${esc(r.tags.join(', '))}"></div></div>
     <div class="row" style="margin-top:10px"><div><label class="xs mut">Làm ra được</label><br><input style="width:90px" data-f="yq" value="${esc(d.yq)}" placeholder="số"></div><div><label class="xs mut">đơn vị</label><br><input style="width:140px" data-f="yu" list="units" value="${esc(d.yu)}" placeholder="cái, phần, g…"></div></div></div>
   <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="ed"><thead><tr><th>Tên</th><th>Số lượng</th><th>Đơn vị</th><th class="num">Chi phí</th><th>Ghi chú</th><th title="Chọn nguyên liệu làm gốc (100%) để xem % so với gốc, vd bột mì">Gốc</th><th class="num">% tổng</th><th></th></tr></thead>
@@ -928,7 +939,7 @@ function migrate() {
     if (v.changeNote) v.changeNote = v.changeNote.replace(/\s*\((có ghi nguồn|cách làm do AI soạn)\)/g, '').replace(/\s*[,-]\s*hãy kiểm tra lại( số liệu)?/g, '').trim();
     if (v.notes) v.notes = v.notes.replace(/^⚠[^\n]*\n*/, '').trim();
   }));
-  S.materials = S.materials || []; S.agent = S.agent || { chat: [] }; S.materials.forEach(normMat);
+  S.materials = S.materials || []; S.agent = S.agent || { chat: [] }; S.materials.forEach(normMat); S.cats = S.cats || []; catSync();
   if (S.meta.matMig) return;
   S.recipes.forEach(r => r.versions.forEach(v => v.ings.forEach(i => {
     const p = parseQty(i.price); if (p == null || !i.name || matFor(i.name)) return;
@@ -956,6 +967,43 @@ function matRowsHtml() {
   const q = norm(UI.mq), list = S.materials.filter(m => !q || norm(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   if (!list.length) return `<tr><td colspan="7" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào'}</td></tr>`;
   return list.map(m => { const n = matUsage(m); return `<tr data-act="matEdit" data-id="${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num">${m.price != null ? fmtMoney(m.price).replace(' đ', '') : ''}</td><td>${esc(m.unit || '')}</td><td class="num"><b>${m.ppb != null ? fmtSmall(m.ppb) : ''}</b></td><td>${esc(m.base || '')}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n || ''}</td></tr>`; }).join('');
+}
+/* ============ Nhóm món ============ */
+const catByName = n => (S.cats || []).find(c => norm(c.name) === norm(n));
+const catList = () => [...(S.cats || [])].sort((a, b) => (a.ord || 0) - (b.ord || 0));
+const catCount = c => S.recipes.filter(r => norm(r.category) === norm(c.name)).length;
+function catEnsure(name) {
+  name = String(name || '').trim().slice(0, 40); if (!name) return '';
+  let c = catByName(name); if (c) return c.name;
+  S.cats = S.cats || []; c = { id: uid(), name, ord: Math.max(0, ...S.cats.map(x => x.ord || 0)) + 1, updatedAt: Date.now() }; S.cats.push(c); return c.name;
+}
+function catSync() { (S.recipes || []).forEach(r => { if (r.category) r.category = catEnsure(r.category); }); }
+const catHint = () => S.cats?.length ? `\nNhóm món hiện có: ${catList().map(c => '"' + c.name + '"').join(', ')}. Trường category PHẢI là đúng một tên trong danh sách này. Chỉ khi không nhóm nào hợp mới đặt một tên nhóm mới ngắn gọn.` : '';
+function catChanged() { save(); renderMain(); renderSide(); }
+function catRename(id, name) {
+  const c = (S.cats || []).find(x => x.id === id); name = String(name || '').trim().slice(0, 40); if (!c || RO()) return;
+  if (!name) { toast('Nhập tên nhóm'); return renderMain(); }
+  const o = catByName(name); if (o && o !== c) { toast('Tên này đã có'); return renderMain(); }
+  if (name === c.name) return;
+  const old = c.name; c.name = name; c.updatedAt = Date.now();
+  S.recipes.forEach(r => { if (norm(r.category) === norm(old)) { r.category = name; r.updatedAt = Date.now(); } });
+  if (UI.cat && norm(UI.cat) === norm(old)) UI.cat = name; catChanged();
+}
+function catApplyDelete(c, target) {
+  S.recipes.forEach(r => { if (norm(r.category) === norm(c.name)) { r.category = target || ''; r.updatedAt = Date.now(); } });
+  S.cats = S.cats.filter(x => x !== c); S.meta.deleted = S.meta.deleted || {}; S.meta.deleted['c' + c.id] = Date.now();
+  if (UI.cat && norm(UI.cat) === norm(c.name)) UI.cat = ''; closeModal(); catChanged();
+}
+function catsPageHtml() {
+  const ro = RO(), L = catList();
+  return `<div class="head"><div class="row"><h2 class="sp">🏷 Nhóm món</h2></div></div>
+  <div class="body">${ro ? '' : '<div class="row" style="margin-bottom:12px"><input id="catNew" class="sp" placeholder="Nhóm mới" maxlength="40" autocomplete="off"><button class="btn pri" data-act="catAdd">Thêm</button></div>'}
+    <div class="card" style="padding:4px 12px">${L.length ? L.map((c, i) => `<div class="catr"><input class="sp catn" data-f="catName" data-id="${esc(c.id)}" value="${esc(c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"${ro ? ' disabled' : ''}><span class="tag" title="Số món">${catCount(c)}</span>${ro ? '' : `<button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button>`}</div>`).join('') : '<div class="empty sm">Chưa có nhóm nào.</div>'}</div></div>`;
+}
+const catSelectHtml = (cur, attr) => `<select ${attr}>${['<option value="">Chưa phân loại</option>'].concat(catList().map(c => `<option value="${esc(c.name)}"${norm(c.name) === norm(cur) ? ' selected' : ''}>${esc(c.name)}</option>`)).join('')}${RO() ? '' : '<option value="__new">＋ Nhóm mới</option>'}</select>`;
+function catNewOpen(forEdit) {
+  modal(`<h2>Nhóm mới</h2><input id="catNewName" placeholder="Tên nhóm" maxlength="40" autocomplete="off"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="catNewCancel">Huỷ</button><button class="btn pri" data-act="catNewGo" data-edit="${forEdit ? 1 : ''}">Tạo</button></div>`);
+  setTimeout(() => $('#catNewName')?.focus(), 50);
 }
 function matPageHtml() {
   const un = unpricedList();
@@ -1022,7 +1070,7 @@ function extractRecipes(text) {
   return [];
 }
 function recipeFromAI(o) {
-  const r = newRecipeObj(String(o.name || 'Công thức mới')); r.category = String(o.category || '');
+  const r = newRecipeObj(String(o.name || 'Công thức mới')); r.category = catEnsure(o.category);
   const d = { fromId: null, sources: cleanSources(o.sources), yq: fmtQty(parseQty(o.yield?.qty)), yu: String(o.yield?.unit || ''), steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || ''), notes: String(o.notes || ''), changeNote: '', baseId: null,
     ings: o.ingredients.map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
   const ai = o.stepsSource === 'ai', web = o.stepsSource === 'web' || d.sources.length > 0;
@@ -1095,13 +1143,13 @@ function openNewRecipe() {
     try {
       const arch = UI.att.length ? archiveAtts(UI.att.slice()) : null;
       const { parts, extra } = userParts(t || 'Hãy đọc công thức trong ảnh / file đính kèm.', UI.att);
-      const web = $('#nWeb').checked, sys = EXTRACT_PROMPT + (web ? EXTRACT_WEB : '');
+      const web = $('#nWeb').checked, sys = EXTRACT_PROMPT + catHint() + (web ? EXTRACT_WEB : '');
       if (web) msg.textContent = 'AI đang tìm công thức trên mạng… (có thể mất 20 đến 60 giây)';
       const { text, cites } = await askOnce([{ role: 'system', content: sys }, { role: 'user', content: parts }], web ? forceWeb(extra) : extra);
       let list = extractRecipes(text), cites2 = cites, raw = text;
       if (!list.length && text.trim()) { /* AI trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
         msg.textContent = 'AI trả lời chưa đúng dạng, đang sắp xếp lại…';
-        const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên số liệu, giữ trường sources nếu có). Chỉ trả JSON.' }]);
+        const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT + catHint() }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên số liệu, giữ trường sources nếu có). Chỉ trả JSON.' }]);
         list = extractRecipes(fix.text); raw = text;
       }
       if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error(raw.trim() ? 'AI có trả lời nhưng không có công thức dùng được. AI nói: “' + raw.trim().slice(0, 220) + '”. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt AI”.' : 'AI không trả về gì (mô hình có thể không hỗ trợ tìm web hoặc đang quá tải). Thử đổi mô hình ở “⚙ Cài đặt AI”.');
@@ -1114,7 +1162,7 @@ function openNewRecipe() {
 
 /* ============ Công thức mẫu ============ */
 function addSample() {
-  const r = newRecipeObj('Bánh bông lan cuộn (mẫu)'); r.category = 'Bánh ngọt'; r.tags = ['mẫu'];
+  const r = newRecipeObj('Bánh bông lan cuộn (mẫu)'); r.category = catEnsure('Bánh ngọt'); r.tags = ['mẫu'];
   const mk = (no, note, ings, steps, notes, yq, ago) => ({ id: uid(), no, createdAt: Date.now() - ago * 864e5, archived: false, changeNote: note, yield: { qty: yq, unit: 'cuộn' }, baseId: null, pins: [], steps, notes, ings: ings.map(([name, qty, unit]) => ({ id: norm(name), name, qty, unit, price: null, note: '' })) });
   const steps1 = 'Tách lòng đỏ và lòng trắng trứng.\nTrộn lòng đỏ với 30g đường, dầu ăn, sữa; rây bột vào trộn đều.\nĐánh lòng trắng với muối, chanh và 50g đường đến khi bông cứng.\nTrộn nhẹ tay 2 hỗn hợp, đổ vào khuôn 28x28cm.\nNướng 170°C trong 18 phút.\nĐể nguội, phết kem rồi cuộn lại.';
   const v1 = mk(1, 'Công thức gốc', [['Trứng gà', 5, 'quả', 3500], ['Đường', 80, 'g', 22000], ['Bột mì số 11', 70, 'g', 20000], ['Sữa tươi', 50, 'ml', 30000], ['Dầu ăn', 50, 'ml', 45000], ['Muối', 1, 'g'], ['Nước cốt chanh', 5, 'ml']], steps1, 'Bánh hơi khô khi để qua đêm.', 1, 12);
@@ -1133,6 +1181,16 @@ const ACT = {
   account: openAccount,
   gconnect: () => syncNow(true),
   filter: d => { UI.filter = d.id; renderMain(); },
+  catAdd: () => { const i = $('#catNew'), n = (i?.value || '').trim(); if (!n) return toast('Nhập tên nhóm'); if (catByName(n)) return toast('Tên này đã có'); catEnsure(n); catChanged(); setTimeout(() => $('#catNew')?.focus(), 30); },
+  catMove: d => { const L = catList(), i = L.findIndex(c => c.id === d.id), j = i + (+d.d); if (i < 0 || j < 0 || j >= L.length) return; L.forEach((c, k) => { c.ord = k + 1; }); const a = L[i], b = L[j]; [a.ord, b.ord] = [b.ord, a.ord]; a.updatedAt = b.updatedAt = Date.now(); catChanged(); },
+  catDel: d => {
+    const c = S.cats.find(x => x.id === d.id); if (!c) return; const n = catCount(c);
+    if (!n) return catApplyDelete(c, '');
+    modal(`<h2>Xoá nhóm “${esc(c.name)}”</h2><div class="sm" style="margin:6px 0 10px">${n} món đang dùng nhóm này. Chuyển sang:</div><select id="catTo"><option value="">Bỏ trống</option>${catList().filter(x => x !== c).map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn danger" data-act="catDelDo" data-id="${esc(c.id)}">Xoá</button></div>`);
+  },
+  catDelDo: d => { const c = S.cats.find(x => x.id === d.id); if (c) catApplyDelete(c, $('#catTo')?.value || ''); },
+  catNewGo: d => { const n = ($('#catNewName')?.value || '').trim(); if (!n) return toast('Nhập tên nhóm'); const name = catEnsure(n), r = cur(); if (d.edit && r) { r.category = name; r.updatedAt = Date.now(); } closeModal(); save(); renderMain(); renderSide(); },
+  catNewCancel: () => { closeModal(); renderMain(); },
   newRecipe: openNewRecipe,
   page: d => { UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = d.id; if (d.id === 'recipes') UI.sel = null; UI.drawer = false; render(); },
   matAdd: () => openMat(null),
@@ -1219,6 +1277,7 @@ document.addEventListener('input', e => {
   if (t.dataset.f === 'search') { UI.q = t.value; const l = $('#rlist'); if (l) l.innerHTML = recipeCards(); return; }
   if (t.dataset.f === 'scale') { let n = parseQty(t.value); const yq = +t.dataset.yq; if (n && n > 0) { UI.scale = yq ? n / yq : n; clearTimeout(ACT._st); ACT._st = setTimeout(() => { renderMain(); const s = $('[data-f="scale"]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 600); } return; }
   if (!r) return;
+  if (t.dataset.f === 'category' && t.value === '__new') { t.value = r.category || ''; catNewOpen(true); return; }
   if (t.dataset.f && ['name', 'category', 'tags'].includes(t.dataset.f)) { if (t.dataset.f === 'tags') r.tags = t.value.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean); else r[t.dataset.f] = t.value; r.updatedAt = Date.now(); renderSide(); save(); return; }
   if (!r.draft) return;
   if (t.dataset.f && ['yq', 'yu', 'steps', 'notes', 'changeNote'].includes(t.dataset.f)) { r.draft[t.dataset.f] = t.value; updateEdTotals(); save(); return; }
@@ -1228,6 +1287,8 @@ document.addEventListener('change', e => {
   const t = e.target, r = cur();
   if (t.dataset.base && r?.draft) { r.draft.baseId = t.dataset.base; updateEdTotals(); save(); }
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
+  if (t.dataset.f === 'catFilter') { UI.cat = t.value; renderMain(); return; }
+  if (t.dataset.f === 'catName') { catRename(t.dataset.id, t.value); return; }
   if (t.dataset.f === 'wsRole') { wsSetRole(t.dataset.email, t.value); return; }
   if (t.dataset.f === 'allVers') { UI.allVers = t.checked; t.closest('.chip').classList.toggle('on', t.checked); }
   if (t.dataset.f === 'recimg' && r && !RO()) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
@@ -1491,6 +1552,7 @@ function agentCtx(text) {
   const r = UI.page === 'recipes' ? cur() : null, parts = [];
   parts.push(`Hôm nay: ${fmtDay(Date.now())}.${ST.about ? ' Người dùng: ' + ST.about : ''}`);
   parts.push(`=== CÔNG THỨC ĐANG CÓ (${S.recipes.length}) ===\n` + (S.recipes.map(recipeBrief).join('\n') || '(chưa có)'));
+  if (S.cats?.length) parts.push(`=== NHÓM MÓN HIỆN CÓ ===\n${catList().map(c => c.name).join(', ')}\nKhi tạo hoặc sửa món, category phải chọn đúng một nhóm trong danh sách này; chỉ đề xuất nhóm mới khi không nhóm nào hợp.`);
   parts.push(`=== NGUYÊN VẬT LIỆU (${S.materials.length}) ===\n` + (S.materials.map(matBrief).join('\n') || '(chưa có)'));
   parts.push(`Người dùng đang ở: ${UI.page === 'materials' ? 'trang Nguyên vật liệu' : r ? `xem công thức "${r.name}" (id=${r.id})` : 'danh sách công thức'}.`);
   const shown = new Set();
@@ -1694,14 +1756,14 @@ function showLogin() {
 const ROLE_VI = { owner: 'Chủ', editor: 'Sửa', viewer: 'Xem' };
 const RO_MSG = 'Bạn chỉ có quyền xem workspace này';
 const RO_BAR = 'Bạn chỉ xem workspace này';
-const RO_BLOCK = new Set(['newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
+const RO_BLOCK = new Set(['catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
 const WS = () => WSL.list.find(w => w.id === WSL.cur) || WSL.list[0];
 const RO = () => WS()?.role === 'viewer';
 const isOwner = () => WS()?.role === 'owner';
 const DBK = id => 'db:' + (id || WSL.cur);
-const freshS = () => ({ recipes: [], prices: {}, materials: [], meta: { lastExport: 0, created: Date.now() } });
+const freshS = () => ({ recipes: [], cats: [], prices: {}, materials: [], meta: { lastExport: 0, created: Date.now() } });
 function wsSaveList() { try { localStorage.setItem(wsKey(), JSON.stringify(WSL)); } catch (e) {} }
 function wsPersist(patch) { const w = WS(); if (w) { Object.assign(w, patch); wsSaveList(); } }
 function wsLoad() {
@@ -2005,10 +2067,10 @@ async function pullRemote() {
   const txt = (v.values || []).map(r => r[0] || '').join(''); if (!txt.trim()) return null;
   try { return JSON.parse(txt); } catch (e) { throw new Error('Dữ liệu trên Google Sheet bị hỏng (tab _data). Không ghi đè để tránh mất công thức.'); }
 }
-function payload() { return { app: 'recipe-notebook', version: 2, savedAt: Date.now(), recipes: S.recipes.map(r => ({ ...r, chat: undefined, draft: null, images: (r.images || []).map(({ data, ...im }) => im) })), materials: S.materials, deleted: S.meta.deleted || {}, media: isOwner() ? (WS().sub && WS().folderId ? { id: WS().folderId, name: wsNames(WS()).media } : null) : (S.meta.media || null) }; }
+function payload() { return { app: 'recipe-notebook', version: 2, savedAt: Date.now(), recipes: S.recipes.map(r => ({ ...r, chat: undefined, draft: null, images: (r.images || []).map(({ data, ...im }) => im) })), materials: S.materials, cats: S.cats || [], deleted: S.meta.deleted || {}, media: isOwner() ? (WS().sub && WS().folderId ? { id: WS().folderId, name: wsNames(WS()).media } : null) : (S.meta.media || null) }; }
 async function pushRemote() {
   const js = JSON.stringify(payload()), rows = []; for (let i = 0; i < js.length; i += CHUNK) rows.push([js.slice(i, i + CHUNK)]);
-  const rc = [['Tên món', 'Phân loại', 'Số phiên bản', 'Giá cả mẻ (đ)', 'Giá 1 đơn vị (đ)', 'Đơn vị', 'Ảnh đại diện (link)', 'Nguồn công thức', 'Cập nhật']].concat(S.recipes.filter(r => !r.archived).map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), cv = coverOf(r); return [r.name, r.category || '', r.versions.length, st && st.hasCost ? Math.round(st.cost) : '', st && st.hasCost && yq ? Math.round(st.cost / yq) : '', v?.yield?.unit || '', cv ? (cv.url || cv.link || '') : '', (v?.sources || []).map(x => x.url).join(' '), fmtDate(r.updatedAt)]; }));
+  const rc = [['Tên món', 'Nhóm món', 'Số phiên bản', 'Giá cả mẻ (đ)', 'Giá 1 đơn vị (đ)', 'Đơn vị', 'Ảnh đại diện (link)', 'Nguồn công thức', 'Cập nhật']].concat(S.recipes.filter(r => !r.archived).map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), cv = coverOf(r); return [r.name, r.category || '', r.versions.length, st && st.hasCost ? Math.round(st.cost) : '', st && st.hasCost && yq ? Math.round(st.cost / yq) : '', v?.yield?.unit || '', cv ? (cv.url || cv.link || '') : '', (v?.sources || []).map(x => x.url).join(' '), fmtDate(r.updatedAt)]; }));
   const mt = [['Nguyên vật liệu', 'Giá mua', 'Đơn vị mua', 'Giá chuẩn', 'Đơn vị chuẩn', 'Ước tính', 'Nguồn giá', 'Cập nhật']].concat(S.materials.map(m => [m.name, m.price ?? '', m.unit || '', m.ppb != null ? Math.round(m.ppb * 1000) / 1000 : '', m.base || '', m.est ? 'có' : '', m.src || '', fmtDate(m.updatedAt)]));
   await gx(`${SH}${SY.id}/values:batchClear`, { method: 'POST', body: JSON.stringify({ ranges: ['_data!A:A', 'Công thức!A:Z', 'Nguyên vật liệu!A:Z'] }) });
   await gx(`${SH}${SY.id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: [{ range: '_data!A1', values: rows }, { range: 'Công thức!A1', values: rc }, { range: 'Nguyên vật liệu!A1', values: mt }] }) });
@@ -2021,6 +2083,9 @@ function mergeData(d) {
   (d.recipes || []).forEach(x => { const o = R(x.id); if (!o) { note(x, null); x.chat = x.chat || []; S.recipes.push(x); } else if ((x.updatedAt || 0) > (o.updatedAt || 0)) { note(x, o); x.chat = o.chat || []; x.draft = o.draft || null; const loc = new Map((o.images || []).map(i => [i.id, i])); (x.images || []).forEach(i => { const l = loc.get(i.id); if (l && l.data) i.data = l.data; }); S.recipes[S.recipes.indexOf(o)] = x; } });
   S.recipes = S.recipes.filter(r => !((S.meta.deleted[r.id] || 0) >= (r.updatedAt || 0)));
   (d.materials || []).forEach(x => { const i = S.materials.findIndex(y => y.id === x.id || norm(y.name) === norm(x.name)); if (i < 0) { note(x, null); S.materials.push(x); } else if ((x.updatedAt || 0) > (S.materials[i].updatedAt || 0)) { note(x, S.materials[i]); S.materials[i] = x; } });
+  S.cats = S.cats || [];
+  (d.cats || []).forEach(x => { if ((S.meta.deleted['c' + x.id] || 0) >= (x.updatedAt || 0)) return; const i = S.cats.findIndex(y => y.id === x.id); if (i < 0) { if (!catByName(x.name)) S.cats.push(x); } else if ((x.updatedAt || 0) > (S.cats[i].updatedAt || 0)) S.cats[i] = x; });
+  S.cats = S.cats.filter(c => !((S.meta.deleted['c' + c.id] || 0) >= (c.updatedAt || 0))); catSync();
   S.materials.forEach(normMat); stampInit();
   return { cf, upd: [...upd] };
 }
