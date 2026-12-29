@@ -70,6 +70,7 @@ textarea{resize:vertical;min-height:90px}
 .item b{display:block}
 .side-bot{border-top:1px solid var(--line);padding:10px;display:flex;gap:6px;flex-wrap:wrap}
 .status{font-size:12px;color:var(--mut);padding:0 12px 8px}
+.robar{position:sticky;top:0;z-index:6;height:30px;line-height:30px;padding:0 var(--gx,16px);background:#efe9e2;color:#5b4a3c;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
 .banner{background:var(--warn2);color:var(--warn);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #ecd9a7}
 .head{padding:18px 22px 0;background:var(--bg);position:sticky;top:0;z-index:5}
 .tabs{display:flex;gap:2px;margin-top:12px;border-bottom:2px solid var(--line);overflow:auto}
@@ -337,7 +338,7 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 }
 /* căn giữa nội dung */
 .head,.body{max-width:none;padding-left:max(var(--gx),calc((100% - 1040px)/2));padding-right:max(var(--gx),calc((100% - 1040px)/2))}
-.banner{padding-left:max(var(--gx),calc((100% - 1040px)/2));padding-right:max(var(--gx),calc((100% - 1040px)/2))}
+.banner,.robar{padding-left:max(var(--gx),calc((100% - 1040px)/2));padding-right:max(var(--gx),calc((100% - 1040px)/2))}
 .row.center,.empty{justify-content:center;text-align:center}
 /* header gọn */
 .hrow{align-items:center;gap:8px}
@@ -556,7 +557,7 @@ function render() {
 function topHtml() {
   return `<button class="btn sm menu" data-act="drawer" aria-label="Menu">☰</button><h1>Ví công thức</h1>${USER && WSL.list.length ? `<button class="btn sm wsb" data-act="wsMenu" title="Workspace">${esc(WS().name)}${WS().role !== 'owner' ? ' · ' + ROLE_VI[WS().role] : ''} <span class="chev">▾</span></button>` : ''}<span class="sp"></span>${userBtn()}`;
 }
-function renderTop() { const t = $('.top'); if (t) t.innerHTML = topHtml(); document.body.classList.toggle('ro', typeof RO === 'function' && RO()); setStatus(UI.stTxt); }
+function renderTop() { const t = $('.top'); if (t) t.innerHTML = topHtml(); const ro = typeof RO === 'function' && RO(); document.body.classList.toggle('ro', ro); if (ro !== !!$('#robar') && $('#main') && typeof renderMain === 'function') renderMain(); setStatus(UI.stTxt); }
 function renderSide() { const a = $('aside'); if (a) a.innerHTML = sideHtml(); renderTop(); }
 function recipeCards() {
   const q = norm(UI.q);
@@ -581,6 +582,7 @@ function sideHtml() {
 }
 function bannerHtml() {
   const out = [];
+  if (typeof RO === 'function' && RO()) out.push(`<div class="robar" id="robar">${esc(RO_BAR)}</div>`);
   if (UI.saveErr) out.push(`<div class="banner" style="background:var(--bad2);color:var(--bad)">⚠ Trình duyệt không cho lưu dữ liệu. Hãy bấm <b>Sao lưu</b> để tải về ngay.<button class="btn sm" data-act="backup">Sao lưu</button></div>`);
   const hasAuto = UI.fileOK === true;
   if (CFG.GOOGLE_CLIENT_ID && SY.state === 'need') out.push(`<div class="banner">☁ Cần nối lại Google Sheet để đồng bộ.<button class="btn sm pri" data-act="reconnect">Nối lại</button></div>`);
@@ -1691,6 +1693,7 @@ function showLogin() {
 /* ============ Workspace: mỗi workspace là một thư mục Drive + một Google Sheet ============ */
 const ROLE_VI = { owner: 'Chủ', editor: 'Sửa', viewer: 'Xem' };
 const RO_MSG = 'Bạn chỉ có quyền xem workspace này';
+const RO_BAR = 'Bạn chỉ xem workspace này';
 const RO_BLOCK = new Set(['newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
