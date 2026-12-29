@@ -413,12 +413,14 @@ body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="ed
 .grid .btn.ico:hover,.catr .btn.ico:hover,.mem .btn.ico:hover{background:var(--acc2)}
 .card .banner{border:0;border-radius:10px}
 .pkr{display:flex;align-items:center;gap:4px;width:100%}.vt:has(.pick) th:first-child{width:46%}
-.pick{flex:1;min-width:0;justify-content:space-between;display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;padding:0 10px;border:0;border-radius:8px;background:var(--bg);font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer}
-.pick .pl{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick .i{width:14px;height:14px;color:var(--mut);flex:none}.pick:hover{background:var(--acc2)}
-.pick.on{background:var(--acc2);color:var(--acc)}
+.pick{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:0;border:0;border-radius:8px;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pick .pl{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick .i{width:14px;height:14px;color:var(--mut);flex:none}.pick:hover .i{color:var(--acc)}
+
 .subbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--acc2);color:var(--ink);margin-bottom:10px}
 .pickl{display:flex;flex-direction:column;gap:2px;margin-top:10px;max-height:46vh;overflow:auto}.pickl .fr{min-height:42px}.pickl .fr .xs{flex:none}
-@media (max-width:560px){.pick{padding:0 8px;gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
+.dgh{min-width:36px;width:36px;padding:0;border:0;background:transparent;color:var(--mut);cursor:grab;touch-action:none;flex:none}.dgh:hover{background:var(--bg)}.dgh .i{width:16px;height:16px}
+tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 14px rgba(60,40,20,.14);position:relative;z-index:2}body.dgon,body.dgon *{cursor:grabbing!important;user-select:none}
+@media (max-width:560px){.pick{gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
 @media (max-width:1180px){.grid .hm{display:none}}
@@ -692,9 +694,9 @@ function table(rows, opts = {}) {
   const { showCost, hasBase, orig } = opts;
   const nameCell = (x, k) => {
     const sub = !!x.ov, mis = sub && x.c == null;
-    return `<td><div class="pkr"><button class="pick${sub ? ' on' : ''}" data-act="subPick" data-id="${esc(x.i.id)}" aria-label="Thay nguyên liệu"><span class="pl">${esc(sub ? x.ov.name : x.i.name)}</span>${icoSvg('down')}</button>${sub ? `<button class="btn sm ico" data-act="subRow" data-id="${esc(x.i.id)}" aria-label="Trả về nguyên liệu gốc" title="Trả về nguyên liệu gốc">${icoSvg('undo')}</button>` : ''}</div>${sub ? `<div class="xs mut">thay ${esc(x.i.name)}${mis ? ' · khác đơn vị' : ''}</div>` : ''}${x.i.note ? `<div class="xs mut">${esc(x.i.note)}</div>` : ''}</td>`;
+    return `<td><div class="pkr">${dgHandle('ing')}<button class="pick${sub ? ' on' : ''}" data-act="subPick" data-id="${esc(x.i.id)}" aria-label="Thay nguyên liệu"><span class="pl">${esc(sub ? x.ov.name : x.i.name)}</span>${icoSvg('down')}</button></div>${sub ? `<div class="xs mut">thay ${esc(x.i.name)}${mis ? ' · khác đơn vị' : ''}</div>` : ''}${x.i.note ? `<div class="xs mut">${esc(x.i.note)}</div>` : ''}</td>`;
   };
-  return `<div class="tw"><table class="vt"><thead><tr><th>Nguyên liệu</th><th class="num">Số lượng</th><th class="num hm">% tổng</th>${hasBase ? '<th class="num hm">% so với gốc</th>' : ''}${showCost ? '<th class="num">Chi phí</th>' : ''}</tr></thead><tbody>${rows.map((x, k) => `<tr>${nameCell(x, k)}<td class="num">${fmtQty(x.q)} ${esc(x.i.unit)}</td><td class="num mut hm">${x.pct != null ? fmtQty(x.pct) + '%' : ''}</td>${hasBase ? `<td class="num mut hm">${x.bpct != null ? fmtQty(x.bpct) + '%' : ''}</td>` : ''}${showCost ? `<td class="num">${x.c != null ? fmtMoney(x.c) : (x.ov ? '-' : '')}${x.ov && orig && orig[k].c != null ? `<div class="xs mut">gốc ${fmtMoney(orig[k].c)}</div>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tw"><table class="vt"><thead><tr><th>Nguyên liệu</th><th class="num">Số lượng</th><th class="num hm">% tổng</th>${hasBase ? '<th class="num hm">% so với gốc</th>' : ''}${showCost ? '<th class="num">Chi phí</th>' : ''}</tr></thead><tbody data-dgl="ing">${rows.map((x, k) => `<tr data-rk="${esc(x.i.id)}">${nameCell(x, k)}<td class="num">${fmtQty(x.q)} ${esc(x.i.unit)}</td><td class="num mut hm">${x.pct != null ? fmtQty(x.pct) + '%' : ''}</td>${hasBase ? `<td class="num mut hm">${x.bpct != null ? fmtQty(x.bpct) + '%' : ''}</td>` : ''}${showCost ? `<td class="num">${x.c != null ? fmtMoney(x.c) : (x.ov ? '-' : '')}${x.ov && orig && orig[k].c != null ? `<div class="xs mut">gốc ${fmtMoney(orig[k].c)}</div>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 /* Chế độ thử thay nguyên vật liệu: chỉ nằm trong bộ nhớ, không ghi vào công thức */
 const subMap = (r, v) => { if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== v.id) return null; const o = {}; Object.entries(UI.sub.map).forEach(([k, id]) => { const m = S.materials.find(x => x.id === id); if (m) o[k] = m; }); return Object.keys(o).length ? o : null; };
@@ -732,7 +734,7 @@ function editorHtml(r) {
     <div class="sp" style="min-width:160px"><label class="xs mut">Nhãn</label><input data-f="tags" value="${esc(r.tags.join(', '))}"></div></div>
     <div class="row" style="margin-top:10px"><div><label class="xs mut">Làm ra được</label><br><input style="width:90px" data-f="yq" value="${esc(d.yq)}" placeholder="số"></div><div><label class="xs mut">đơn vị</label><br><input style="width:140px" data-f="yu" list="units" value="${esc(d.yu)}" placeholder="cái, phần, g…"></div></div></div>
   <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="ed"><thead><tr><th>Tên</th><th>Số lượng</th><th>Đơn vị</th><th class="num">Chi phí</th><th>Ghi chú</th><th title="Chọn nguyên liệu làm gốc (100%) để xem % so với gốc, vd bột mì">Gốc</th><th class="num">% tổng</th><th></th></tr></thead>
-    <tbody>${d.ings.map((i, n) => `<tr class="er"><td class="c-name"><input data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="Tên nguyên liệu, vd: Bột mì" style="min-width:150px"></td><td class="c-qty"><input data-i="${n}" data-k="qty" value="${esc(i.qty)}" inputmode="decimal" placeholder="Số lượng" style="width:80px"></td><td class="c-unit"><input data-i="${n}" data-k="unit" list="units" value="${esc(i.unit)}" placeholder="Đơn vị" style="width:110px"></td><td class="c-cost num sm" data-cost="${n}" style="min-width:90px"></td><td class="c-note"><input data-i="${n}" data-k="note" value="${esc(i.note)}" placeholder="Ghi chú" style="min-width:120px"></td><td class="hm" style="text-align:center"><input type="radio" name="base" data-base="${i.id}" ${d.baseId === i.id ? 'checked' : ''}></td><td class="num mut hm" data-pct="${n}"></td><td class="c-del"><button class="btn sm danger" data-act="delRow" data-id="${n}" title="Xoá dòng" aria-label="Xoá dòng">✕</button></td></tr>`).join('')}</tbody>
+    <tbody>${d.ings.map((i, n) => `<tr class="er" data-rk="${n}"><td class="c-name"><input data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="Tên nguyên liệu, vd: Bột mì" style="min-width:150px"></td><td class="c-qty"><input data-i="${n}" data-k="qty" value="${esc(i.qty)}" inputmode="decimal" placeholder="Số lượng" style="width:80px"></td><td class="c-unit"><input data-i="${n}" data-k="unit" list="units" value="${esc(i.unit)}" placeholder="Đơn vị" style="width:110px"></td><td class="c-cost num sm" data-cost="${n}" style="min-width:90px"></td><td class="c-note"><input data-i="${n}" data-k="note" value="${esc(i.note)}" placeholder="Ghi chú" style="min-width:120px"></td><td class="hm" style="text-align:center"><input type="radio" name="base" data-base="${i.id}" ${d.baseId === i.id ? 'checked' : ''}></td><td class="num mut hm" data-pct="${n}"></td><td class="c-del">${dgHandle('eding')}<button class="btn sm danger" data-act="delRow" data-id="${n}" title="Xoá dòng" aria-label="Xoá dòng">✕</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="8" class="sm" id="edTotals"></td></tr></tfoot></table></div>
     <div class="row" style="margin-top:8px"><button class="btn sm" data-act="addRow">＋ Thêm nguyên liệu</button><button class="btn sm" data-act="clearBase">Bỏ chọn nguyên liệu gốc</button></div></div>
   <div class="card"><h3 style="margin-top:0">Cách làm</h3><textarea data-f="steps" style="min-height:150px">${esc(d.steps)}</textarea>
@@ -1210,6 +1212,8 @@ async function fileGrant() { try { if (fileH && await fileH.requestPermission({ 
 
 /* ============ Nguyên vật liệu & giá thành ============ */
 const isWV = k => k === 'm' || k === 'v';
+const dgHandle = (grp, label = 'Kéo để sắp xếp') => RO() ? '' : `<button class="btn sm ico dgh" data-dg="${grp}" aria-label="${label}" title="${label}">${icoSvg('grip')}</button>`;
+const matSort = (a, b) => ((a.ord ?? 1e9) - (b.ord ?? 1e9)) || a.name.localeCompare(b.name, 'vi');
 const matFor = name => S.materials.find(m => norm(m.name) === norm(name));
 function matUnit(unit) { const u = unitInfo(unit); return u.k === 'm' ? 'kg' : u.k === 'v' ? 'lít' : (unit || 'cái'); }
 /* Giá chuẩn: mọi nguyên vật liệu quy về đ/g, đ/ml hoặc đ/(đơn vị đếm) để công thức dùng đơn vị nào cũng tính nhất quán */
@@ -1274,7 +1278,7 @@ function subPickOpen(ingId) {
   const q = parseQty(i.qty) || 1, cur0 = (subMap(r, v) || {})[ingId] || null, orig = matFor(i.name);
   modal(`<h2>Thay nguyên liệu</h2><div class="xs mut" style="margin:-6px 0 8px">${esc(i.name)} · ${fmtQty(parseQty(i.qty))} ${esc(i.unit || '')}</div><input id="subQ" placeholder="Tìm nguyên vật liệu" autocomplete="off"><div class="pickl" id="subL"></div>`);
   const draw = () => {
-    const t = norm($('#subQ').value), list = S.materials.filter(m => !t || norm(m.name).includes(t)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    const t = norm($('#subQ').value), list = S.materials.filter(m => !t || norm(m.name).includes(t)).sort(matSort);
     $('#subL').innerHTML = list.map(m => { const std = matStd(m), mis = std && convertCost(q, i.unit, m) == null; const on = (cur0 || orig) && (cur0 || orig).id === m.id;
       return `<button class="fr${on ? ' on' : ''}" data-act="subSet" data-id="${esc(m.id)}" data-ing="${esc(ingId)}"><span class="fl">${esc(m.name)}${orig && orig.id === m.id ? ' <span class="xs mut">gốc</span>' : ''}</span>${!std ? '<span class="xs mut">chưa có giá</span>' : mis ? '<span class="xs mut">khác đơn vị</span>' : ''}<span class="xs mut">${std ? esc(fmtPpb(m)) : ''}</span></button>`; }).join('') || '<div class="empty sm">Không thấy.</div>';
   };
@@ -1293,9 +1297,9 @@ function unpricedList() {
 }
 function matConv(m) { const o = []; if (m.perG) o.push(`1 ${esc(m.unit)} ≈ ${fmtQty(m.perG)} g`); if (m.dens) o.push(`1 ml ≈ ${fmtQty(m.dens)} g`); if (m.pieces) o.push(`1 ${esc(m.pieces.unit)} ≈ ${fmtQty(m.pieces.g)} g`); return o.join(', '); }
 function matRowsHtml() {
-  const q = norm(UI.mq), list = S.materials.filter(m => !q || norm(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const q = norm(UI.mq), list = S.materials.filter(m => !q || norm(m.name).includes(q)).sort(matSort);
   if (!list.length) return `<tr><td colspan="8" class="empty sm">${S.materials.length ? 'Không tìm thấy.' : 'Chưa có nguyên vật liệu nào'}</td></tr>`;
-  return list.map(m => { const n = matUsage(m); return `<tr><td><b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num">${m.price != null ? fmtMoney(m.price).replace(' đ', '') : ''}</td><td>${esc(m.unit || '')}</td><td class="num"><b>${m.ppb != null ? fmtSmall(m.ppb) : ''}</b></td><td>${esc(m.base || '')}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n || ''}</td><td class="ac">${RO() ? '' : `<button class="btn sm ico" data-act="matEdit" data-id="${m.id}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</td></tr>`; }).join('');
+  return list.map(m => { const n = matUsage(m); return `<tr data-rk="${esc(m.id)}"><td><div class="pkr">${q ? '' : dgHandle('mat')}<b>${esc(m.name)}</b>${m.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num">${m.price != null ? fmtMoney(m.price).replace(' đ', '') : ''}</td><td>${esc(m.unit || '')}</td><td class="num"><b>${m.ppb != null ? fmtSmall(m.ppb) : ''}</b></td><td>${esc(m.base || '')}</td><td class="xs mut hm">${matConv(m)}</td><td class="num sm mut hm">${n || ''}</td><td class="ac">${RO() ? '' : `<button class="btn sm ico" data-act="matEdit" data-id="${m.id}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</td></tr>`; }).join('');
 }
 /* ============ Nhóm món ============ */
 const catByName = n => (S.cats || []).find(c => norm(c.name) === norm(n));
@@ -1334,8 +1338,8 @@ function catApplyDelete(c, target) {
 function catsPageHtml() {
   const ro = RO(), L = catList();
   const row = (c, i) => UI.catEdit === c.id && !ro
-    ? `<div class="catr edit"><input id="catEditIn" value="${esc(UI.catDraft ?? c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"><div class="cb"><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button><span class="sp"></span><button class="btn sm" data-act="catCancel">Huỷ</button><button class="btn sm pri" data-act="catSave" data-id="${esc(c.id)}">Lưu</button></div></div>`
-    : `<div class="catr"><span class="catv">${esc(c.name)}</span><span class="tag" title="Số món">${catCount(c)}</span>${ro ? '' : `<button class="btn sm ico" data-act="catEdit" data-id="${esc(c.id)}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</div>`;
+    ? `<div class="catr edit" data-rk="${esc(c.id)}">${dgHandle('cat')}<input id="catEditIn" value="${esc(UI.catDraft ?? c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"><div class="cb"><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button><span class="sp"></span><button class="btn sm" data-act="catCancel">Huỷ</button><button class="btn sm pri" data-act="catSave" data-id="${esc(c.id)}">Lưu</button></div></div>`
+    : `<div class="catr" data-rk="${esc(c.id)}">${ro ? '' : dgHandle('cat')}<span class="catv">${esc(c.name)}</span><span class="tag" title="Số món">${catCount(c)}</span>${ro ? '' : `<button class="btn sm ico" data-act="catEdit" data-id="${esc(c.id)}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</div>`;
   return `<div class="head"><div class="row"><h2 class="sp">🏷 Nhóm món</h2>${ro ? '' : '<button class="btn pri" data-act="catNew">＋ Nhóm mới</button>'}</div></div>
   <div class="body"><div class="card" style="padding:4px 12px">${L.length ? L.map(row).join('') : '<div class="empty sm">Chưa có nhóm nào.</div>'}</div></div>`;
 }
@@ -1528,7 +1532,6 @@ const ACT = {
   dnReset: () => { dnSet(null); renderSide(); },
   subPick: d => subPickOpen(d.id),
   subSet: d => { const r = cur(), v = viewedV(r); if (!v) return; if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== v.id) UI.sub = { rid: r.id, vid: v.id, map: {} }; const i = v.ings.find(x => x.id === d.ing), orig = i && matFor(i.name); if (!d.id || (orig && orig.id === d.id)) delete UI.sub.map[d.ing]; else UI.sub.map[d.ing] = d.id; if (!Object.keys(UI.sub.map).length) UI.sub = null; closeModal(); renderMain(); },
-  subRow: d => { if (UI.sub) { delete UI.sub.map[d.id]; if (!Object.keys(UI.sub.map).length) UI.sub = null; } renderMain(); },
   subReset: () => { UI.sub = null; renderMain(); },
   subSave: () => {
     const r = cur(), v = viewedV(r), over = v && subMap(r, v); if (!over || RO()) return;
@@ -2126,6 +2129,33 @@ function showLogin() {
 const ROLE_VI = { owner: 'Chủ', editor: 'Sửa', viewer: 'Xem' };
 const RO_MSG = 'Bạn chỉ có quyền xem workspace này';
 const RO_BAR = 'Bạn chỉ xem workspace này';
+/* Kéo thả sắp xếp dòng: tay cầm [data-dg], dòng [data-rk] trong cùng một khung */
+let DG = null;
+const DGH = {
+  ing: keys => { const r = cur(), v = r && viewedV(r); if (!v || RO()) return; const ix = k => keys.indexOf(String(k)); v.ings.sort((a, b) => ix(a.id) - ix(b.id)); r.updatedAt = Date.now(); save(); renderMain(); },
+  eding: keys => { const d = cur()?.draft; if (!d) return; d.ings = keys.map(k => d.ings[+k]).filter(Boolean); save(); renderMain(); },
+  mat: keys => { if (RO()) return; const L = [...S.materials].sort(matSort), by = new Map(S.materials.map(m => [m.id, m])), rest = L.filter(m => !keys.includes(m.id)); [...keys.map(k => by.get(k)).filter(Boolean), ...rest].forEach((m, i) => { if (m.ord !== i + 1) { m.ord = i + 1; m.updatedAt = Date.now(); } }); save(); renderMain(); },
+  cat: keys => { if (RO()) return; if (UI.catEdit) UI.catDraft = $('#catEditIn')?.value ?? UI.catDraft; const by = new Map((S.cats || []).map(c => [c.id, c])); keys.forEach((k, i) => { const c = by.get(k); if (c && c.ord !== i + 1) { c.ord = i + 1; c.updatedAt = Date.now(); } }); catChanged(); },
+};
+const dgKeys = box => [...box.children].filter(c => c.dataset.rk != null).map(c => c.dataset.rk);
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('[data-dg]'); if (!h || DG || (e.pointerType === 'mouse' && e.button)) return;
+  const row = h.closest('[data-rk]'); if (!row) return; e.preventDefault();
+  DG = { h, row, box: row.parentElement, grp: h.dataset.dg, from: dgKeys(row.parentElement).join('|') };
+  row.classList.add('dragging'); document.body.classList.add('dgon'); try { h.setPointerCapture(e.pointerId); } catch (x) {}
+});
+document.addEventListener('pointermove', e => {
+  if (!DG) return; const { row, box } = DG, y = e.clientY;
+  const sibs = [...box.children].filter(c => c.dataset.rk != null && c !== row);
+  const t = sibs.find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
+  if (t ? row.nextElementSibling !== t : row.nextElementSibling && row.nextElementSibling.dataset.rk != null) box.insertBefore(row, t || sibs[sibs.length - 1].nextSibling);
+  const m = $('#main'); if (m) { if (y < 90) m.scrollTop -= 14; else if (y > innerHeight - 90) m.scrollTop += 14; }
+});
+const dgEnd = e => {
+  if (!DG) return; const { row, box, grp, from } = DG; DG = null; row.classList.remove('dragging'); document.body.classList.remove('dgon');
+  const keys = dgKeys(box); if (e.type !== 'pointercancel' && keys.join('|') !== from && DGH[grp]) DGH[grp](keys); else if (keys.join('|') !== from) renderMain();
+};
+document.addEventListener('pointerup', dgEnd); document.addEventListener('pointercancel', dgEnd);
 const RO_BLOCK = new Set(['subSave', 'catNew', 'catEdit', 'catSave', 'catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
@@ -2525,6 +2555,7 @@ const ICON_PATHS = {
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
   star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
   archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  grip: '<path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" stroke-width="3"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
