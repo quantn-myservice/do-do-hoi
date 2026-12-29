@@ -108,7 +108,7 @@ details.code{margin:6px 0;font-size:13px;color:var(--mut)} details.code pre{whit
 .err{color:var(--bad);background:var(--bad2);padding:8px 10px;border-radius:8px;margin-top:6px}
 .dots::after{content:"…";animation:b 1s infinite}
 @keyframes b{50%{opacity:.2}}
-.modal-bg{position:fixed;inset:0;background:rgba(40,28,20,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal-bg{position:fixed;inset:0;bottom:var(--kb,0px);background:rgba(40,28,20,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal{background:#fff;border-radius:16px;padding:22px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
 .modal h2{margin-bottom:12px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2b2420;color:#fff;padding:10px 18px;border-radius:99px;z-index:99;display:none}
@@ -165,7 +165,7 @@ button,.item,.chip,summary{-webkit-tap-highlight-color:transparent;touch-action:
   .actions{flex-wrap:nowrap} .actions .btn{flex:1 1 0;min-width:0;padding:0 6px;gap:5px;font-size:13px}
   .banner{padding:8px 12px;font-size:14px}
   .modal-bg{align-items:flex-end;padding:0}
-  .modal{border-radius:18px 18px 0 0;max-height:94vh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+  .modal{border-radius:18px 18px 0 0;max-height:min(94vh,calc(var(--vvh,100vh) - 12px));overscroll-behavior:contain;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
   #toast{bottom:calc(86px + env(safe-area-inset-bottom));max-width:90vw;text-align:center;border-radius:14px}
   .vno{width:42px;height:42px;font-size:15px}
   .vcard{gap:10px}
@@ -2089,6 +2089,14 @@ async function startApp() {
   if (CFG.GOOGLE_CLIENT_ID && !firstTime) syncNow(false);
 }
 if (USER) startApp(); else showLogin();
+
+/* Bàn phím ảo: co hộp thoại theo vùng nhìn thấy và đưa ô đang gõ vào tầm nhìn */
+if (window.visualViewport) {
+  const vv = window.visualViewport, st = document.documentElement.style, upd = () => { st.setProperty('--vvh', vv.height + 'px'); st.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'); };
+  vv.addEventListener('scroll', upd);
+  vv.addEventListener('resize', upd); upd();
+}
+document.addEventListener('focusin', e => { if (e.target.closest?.('.modal') && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); });
 </script>
 </body>
 </html>
