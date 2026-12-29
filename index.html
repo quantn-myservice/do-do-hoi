@@ -1191,7 +1191,9 @@ const ACT = {
   wsCreate: () => wsCreate($('#wsName')?.value),
   wsRenameDo: async () => { await wsRename($('#wsName')?.value); toast('Đã lưu tên'); },
   wsInvite, wsKick: d => wsKick(d.id),
-  wsJoin: wsJoinOpen, wsJoinGo, wsPickImages,
+  wsJoin: wsJoinOpen, wsJoinGo, wsPickImages, wsPickFolder,
+  wsJoinFolder: () => { closeModal(); const r = JOIN_RES; JOIN_RES = null; r && r(true); },
+  wsJoinSkip: () => { closeModal(); const r = JOIN_RES; JOIN_RES = null; r && r(false); },
   wsLeave: () => { if (confirm('Gỡ workspace này khỏi danh sách trên máy? Dữ liệu trên Drive vẫn còn.')) wsRemove(); },
   moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v, ro = RO();
     const items = (view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button>` : '') + (view && !ro ? `<label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : '') + (ro ? '' : `<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}`);
@@ -1224,7 +1226,7 @@ document.addEventListener('change', e => {
   const t = e.target, r = cur();
   if (t.dataset.base && r?.draft) { r.draft.baseId = t.dataset.base; updateEdTotals(); save(); }
   if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
-  if (t.dataset.f === 'wsRole') { wsSetRole(t.dataset.pid, t.value); return; }
+  if (t.dataset.f === 'wsRole') { wsSetRole(t.dataset.email, t.value); return; }
   if (t.dataset.f === 'allVers') { UI.allVers = t.checked; t.closest('.chip').classList.toggle('on', t.checked); }
   if (t.dataset.f === 'recimg' && r && !RO()) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
   if (t.dataset.f === 'nfile') { addFiles([...t.files], UI.att, drawAtt); t.value = ''; }
@@ -1707,14 +1709,15 @@ function wsLoad() {
   }
   if (!WSL.list.some(w => w.id === WSL.cur)) WSL.cur = WSL.list[0].id;
 }
-function syLoad() { const w = WS(); Object.assign(SY, { on: !!w.synced, state: 'idle', last: w.last || 0, err: '', id: w.sheetId || '', folder: w.folderId || '', placed: false }); }
+function syLoad() { const w = WS(); Object.assign(SY, { on: !!w.synced, state: 'idle', last: w.last || 0, err: '', id: w.sheetId || '', folder: w.sub || w.role !== 'owner' ? (w.folderId || '') : '', root: w.rootId || (w.role === 'owner' && w.legacy ? w.folderId || '' : ''), placed: false }); }
 async function wsMigrateData() {
   const w = WS(); if (!w.migrate) return;
   const old = await store.get('db');
   if (old) { if (!(await store.get(DBK()))) await store.set(DBK(), old); await store.del('db'); }
   ['rn-sheet-id', 'rn-folder-id', 'rn-sync'].forEach(k => localStorage.removeItem(k)); wsPersist({ migrate: false });
 }
-const wsNames = w => w.legacy ? { folder: FOLDER_TITLE, sheet: SHEET_TITLE } : { folder: `Ví công thức - ${w.name} - recipebook.bube-shop.com`, sheet: `Ví công thức - dữ liệu - ${w.name} - recipebook.bube-shop.com` };
+const SHEET_SUFFIX = ' - Ví công thức - recipebook.bube-shop.com';
+const wsNames = w => ({ sheet: w.name + SHEET_SUFFIX, media: w.name + ' - Ví công thức - ảnh', old: SHEET_TITLE });
 const qs = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 async function wsLoadData() {
   S = freshS();
@@ -1732,14 +1735,16 @@ async function wsSwitch(id) {
 }
 async function wsCreate(name) {
   name = String(name || '').trim().slice(0, 60); if (!name) return toast('Nhập tên workspace');
-  const w = { id: 'w' + uid(), name, role: 'owner', folderId: '', sheetId: '', ownerEmail: USER?.email || '', synced: false, last: 0 };
+  if (WSL.list.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast('Tên này đã có');
+  const w = { id: 'w' + uid(), name, role: 'owner', rootId: SY.root || WSL.list.find(x => x.rootId)?.rootId || '', folderId: '', sheetId: '', ownerEmail: USER?.email || '', synced: false, last: 0 };
   WSL.list.push(w); wsSaveList(); closeModal(); await wsSwitch(w.id);
 }
 async function wsRename(name) {
   const w = WS(); name = String(name || '').trim().slice(0, 60); if (!name || name === w.name) return;
+  if (WSL.list.some(x => x !== w && x.name.toLowerCase() === name.toLowerCase())) return toast('Tên này đã có');
   wsPersist({ name, legacy: false }); renderTop();
   if (w.role === 'owner' && CFG.GOOGLE_CLIENT_ID && (w.folderId || w.sheetId)) {
-    try { await getToken(false); const n = wsNames(w); if (w.folderId) await gx(`${DRIVE}/${w.folderId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.folder }) }); if (w.sheetId) await gx(`${DRIVE}/${w.sheetId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.sheet }) }); } catch (e) { toast('Đã đổi tên trong app, chưa đổi được tên trên Drive'); }
+    try { await getToken(false); const n = wsNames(w); if (w.sub && w.folderId) await gx(`${DRIVE}/${w.folderId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.media }) }); if (w.sheetId) await gx(`${DRIVE}/${w.sheetId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.sheet }) }); } catch (e) { toast('Đã đổi tên trong app, chưa đổi được tên trên Drive'); }
   }
 }
 async function wsRemove() {
@@ -1755,37 +1760,51 @@ function friendlyDrive(e) {
   if (e?.status === 400 && /email|invalid|sharing/i.test(m)) return 'Không mời được email này (cần là tài khoản Google hợp lệ).';
   return m;
 }
+/* Chia sẻ: không chia sẻ thư mục gốc (chứa nhiều workspace) mà chỉ chia sẻ bảng tính + thư mục tệp của đúng workspace này */
+const permList = async id => ((await gx(`${DRIVE}/${id}/permissions?fields=permissions(id,emailAddress,displayName,role,type)&pageSize=100`)).permissions || []).filter(p => p.type === 'user');
+const shareTargets = () => [WS().sheetId, WS().sub && WS().folderId].filter(Boolean);
 async function wsMembersLoad() {
   const box = $('#wsMem'), w = WS(); if (!box || w.role !== 'owner') return;
-  if (!CFG.GOOGLE_CLIENT_ID || !w.folderId) { box.innerHTML = '<div class="sm mut">Chưa kết nối Google nên chưa mời được.</div>'; return; }
+  if (!CFG.GOOGLE_CLIENT_ID || !w.sheetId) { box.innerHTML = '<div class="sm mut">Chưa kết nối Google nên chưa mời được.</div>'; return; }
   box.innerHTML = '<div class="sm mut">Đang tải thành viên…</div>';
   try {
-    await getToken(false); const r = await gx(`${DRIVE}/${w.folderId}/permissions?fields=permissions(id,emailAddress,displayName,role,type)&pageSize=100`);
+    await getToken(false); const list = await permList(w.sheetId);
     if (!$('#wsMem')) return;
-    const list = (r.permissions || []).filter(p => p.type === 'user');
-    box.innerHTML = `<div class="mems">${list.map(p => p.role === 'owner' ? `<div class="mem"><span class="sp wsn">${esc(p.emailAddress || '')}</span><span class="tag main">Chủ</span></div>` : `<div class="mem"><span class="sp wsn">${esc(p.emailAddress || p.displayName || '')}</span><select data-f="wsRole" data-pid="${esc(p.id)}" aria-label="Vai trò"><option value="reader"${p.role === 'reader' ? ' selected' : ''}>Xem</option><option value="writer"${p.role === 'writer' ? ' selected' : ''}>Sửa</option></select><button class="btn sm ico" data-act="wsKick" data-id="${esc(p.id)}" aria-label="Gỡ khỏi workspace" title="Gỡ khỏi workspace">✕</button></div>`).join('')}</div>
+    box.innerHTML = `<div class="mems">${list.map(p => p.role === 'owner' ? `<div class="mem"><span class="sp wsn">${esc(p.emailAddress || '')}</span><span class="tag main">Chủ</span></div>` : `<div class="mem"><span class="sp wsn">${esc(p.emailAddress || p.displayName || '')}</span><select data-f="wsRole" data-email="${esc(p.emailAddress || '')}" aria-label="Vai trò"><option value="reader"${p.role === 'reader' ? ' selected' : ''}>Xem</option><option value="writer"${p.role === 'writer' ? ' selected' : ''}>Sửa</option></select><button class="btn sm ico" data-act="wsKick" data-id="${esc(p.emailAddress || '')}" aria-label="Gỡ khỏi workspace" title="Gỡ khỏi workspace">✕</button></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><input id="wsInv" class="sp" inputmode="email" placeholder="Email người được mời" autocomplete="off"><select id="wsInvRole" aria-label="Vai trò"><option value="writer">Sửa</option><option value="reader">Xem</option></select><button class="btn pri" data-act="wsInvite">Mời</button></div>`;
   } catch (e) { if ($('#wsMem')) box.innerHTML = `<div class="sm" style="color:var(--bad)">${esc(friendlyDrive(e))}</div>`; }
+}
+/* Ảnh/tệp đã tải lên từ trước nằm rải rác: chuyển vào thư mục tệp của workspace để được chia sẻ theo thư mục */
+async function wsAdoptFiles(folder) {
+  const ids = new Set(); S.recipes.forEach(r => { (r.images || []).forEach(i => i.driveId && ids.add(i.driveId)); (r.files || []).forEach(f => f.id && ids.add(f.id)); });
+  S.meta.adopted = S.meta.adopted || {}; let n = 0;
+  for (const id of ids) {
+    if (S.meta.adopted[id] || n >= 60) continue; n++;
+    try { const f = await gx(`${DRIVE}/${id}?fields=parents`), par = f.parents || []; if (!par.includes(folder)) await gx(`${DRIVE}/${id}?fields=id&addParents=${folder}${par.length ? '&removeParents=' + par.join(',') : ''}`, { method: 'PATCH', body: '{}' }); S.meta.adopted[id] = 1; } catch (e) { if (e.status === 404 || e.status === 403) S.meta.adopted[id] = 1; }
+  }
+  save();
 }
 async function wsInvite() {
   const w = WS(), email = ($('#wsInv')?.value || '').trim().toLowerCase(), role = $('#wsInvRole')?.value || 'writer';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Email chưa đúng');
   try {
-    await getToken(false); const msg = `Bạn được mời vào workspace “${w.name}” của app Ví công thức. Mở app: ${location.origin}`;
-    await gx(`${DRIVE}/${w.folderId}/permissions?sendNotificationEmail=true&emailMessage=${encodeURIComponent(msg)}&fields=id`, { method: 'POST', body: JSON.stringify({ type: 'user', role, emailAddress: email }) });
-    toast('Đã gửi lời mời'); wsMembersLoad();
+    await getToken(false); const folder = await ensureFolder(); if (folder) await wsAdoptFiles(folder);
+    const msg = `Bạn được mời vào workspace “${w.name}” của app Ví công thức. Mở app: ${location.origin}`;
+    let first = true;
+    for (const id of shareTargets()) { await gx(`${DRIVE}/${id}/permissions?sendNotificationEmail=${first}${first ? '&emailMessage=' + encodeURIComponent(msg) : ''}&fields=id`, { method: 'POST', body: JSON.stringify({ type: 'user', role, emailAddress: email }) }); first = false; }
+    toast('Đã gửi lời mời'); wsMembersLoad(); syncSoon();
   } catch (e) { toast(friendlyDrive(e)); }
 }
-async function wsSetRole(pid, role) {
-  try { await getToken(false); await gx(`${DRIVE}/${WS().folderId}/permissions/${pid}?fields=id`, { method: 'PATCH', body: JSON.stringify({ role }) }); toast('Đã đổi vai trò'); } catch (e) { toast(friendlyDrive(e)); wsMembersLoad(); }
+async function wsSetRole(email, role) {
+  try { await getToken(false); for (const id of shareTargets()) { const p = (await permList(id)).find(x => String(x.emailAddress).toLowerCase() === String(email).toLowerCase()); if (p) await gx(`${DRIVE}/${id}/permissions/${p.id}?fields=id`, { method: 'PATCH', body: JSON.stringify({ role }) }); } toast('Đã đổi vai trò'); } catch (e) { toast(friendlyDrive(e)); wsMembersLoad(); }
 }
-async function wsKick(pid) {
-  try { await getToken(false); await gx(`${DRIVE}/${WS().folderId}/permissions/${pid}`, { method: 'DELETE' }); toast('Đã gỡ khỏi workspace'); } catch (e) { toast(friendlyDrive(e)); }
+async function wsKick(email) {
+  try { await getToken(false); for (const id of shareTargets()) { const p = (await permList(id)).find(x => String(x.emailAddress).toLowerCase() === String(email).toLowerCase()); if (p) await gx(`${DRIVE}/${id}/permissions/${p.id}`, { method: 'DELETE' }); } toast('Đã gỡ khỏi workspace'); } catch (e) { toast(friendlyDrive(e)); }
   wsMembersLoad();
 }
 
-/* Tham gia workspace được chia sẻ: với scope drive.file, app chỉ truy cập tệp người dùng tự chọn qua Google Picker.
- * Chọn thư mục KHÔNG cấp quyền cho tệp con, nên phải chọn thêm bảng tính (và ảnh gốc nếu muốn xem) trong thư mục đó. */
+/* Tham gia workspace được chia sẻ. Với scope drive.file app chỉ mở được tệp người dùng tự chọn qua Google Picker:
+ * chọn bảng tính của workspace (bắt buộc), rồi chọn thư mục tệp để thêm ảnh; muốn xem ảnh gốc thì chọn thêm chính các ảnh đó. */
 const MIME_SHEET = 'application/vnd.google-apps.spreadsheet', MIME_IMG = 'image/jpeg,image/png,image/webp,image/gif';
 function pickerLoad() {
   if (window.google?.picker) return Promise.resolve();
@@ -1796,32 +1815,41 @@ function pickerLoad() {
   });
 }
 async function pickDocs(kind, parentId, mimes) {
-  await pickerLoad(); const P = google.picker;
-  const view = kind === 'folder' ? new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setOwnedByMe(false) : new P.DocsView(P.ViewId.DOCS).setParent(parentId).setIncludeFolders(false).setMimeTypes(mimes);
+  await pickerLoad(); const P = google.picker; let view;
+  if (kind === 'folder') view = new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setOwnedByMe(false);
+  else if (kind === 'sheet') view = new P.DocsView(P.ViewId.SPREADSHEETS).setOwnedByMe(false);
+  else view = new P.DocsView(P.ViewId.DOCS).setParent(parentId).setIncludeFolders(false).setMimeTypes(mimes);
   return new Promise(res => {
     const b = new P.PickerBuilder().setAppId(CFG.GOOGLE_APP_ID).setOAuthToken(gTok).setDeveloperKey(CFG.GOOGLE_API_KEY).setLocale('vi').addView(view).setCallback(d => { if (d.action === P.Action.PICKED) res(d.docs || []); else if (d.action === P.Action.CANCEL) res(null); });
-    if (kind !== 'folder') b.enableFeature(P.Feature.MULTISELECT_ENABLED);
+    if (kind === 'files') b.enableFeature(P.Feature.MULTISELECT_ENABLED);
     b.build().setVisible(true);
   });
 }
 const pickReady = () => { if (!CFG.GOOGLE_CLIENT_ID || !USER) { toast('Chưa kết nối Google'); return false; } if (!CFG.GOOGLE_API_KEY) { toast('Chưa cấu hình khoá Google Picker (GOOGLE_API_KEY)'); return false; } return true; };
 function wsJoinOpen() {
-  modal(`<h2>Tham gia workspace</h2><div class="sm" style="margin:6px 0 12px">Chọn thư mục được chia sẻ cho bạn, rồi chọn bảng tính trong thư mục đó.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" data-act="wsJoinGo">Chọn thư mục</button></div>`);
+  modal(`<h2>Tham gia workspace</h2><div class="sm" style="margin:6px 0 12px">Chọn bảng tính của workspace được chia sẻ cho bạn.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" data-act="wsJoinGo">Chọn bảng tính</button></div>`);
 }
+let JOIN_RES = null;
+const joinAsk = media => new Promise(res => { JOIN_RES = res; modal(`<h2>Thư mục ảnh</h2><div class="sm" style="margin:6px 0 12px">Chọn thư mục “${esc(media.name || 'ảnh của workspace')}” để thêm ảnh vào workspace.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="wsJoinSkip">Bỏ qua</button><button class="btn pri" data-act="wsJoinFolder">Chọn thư mục</button></div>`); });
 async function wsJoinGo() {
   if (!pickReady()) return;
   try {
     await getToken(true); closeModal();
-    const fd = await pickDocs('folder'); if (!fd || !fd.length) return; const folder = fd[0];
-    const fs = await pickDocs('files', folder.id, MIME_SHEET + ',' + MIME_IMG); if (!fs) return;
-    const sheet = fs.find(d => d.mimeType === MIME_SHEET); if (!sheet) return toast('Hãy chọn bảng tính của workspace');
+    const sd = await pickDocs('sheet'); if (!sd || !sd.length) return; const sheet = sd[0];
     const info = await gx(`${DRIVE}/${sheet.id}?fields=id,name,capabilities(canEdit),owners(emailAddress)`), owner = info.owners?.[0]?.emailAddress || '';
     const old = WSL.list.find(w => w.sheetId === sheet.id); if (old) { toast('Workspace này đã có trong danh sách'); return wsSwitch(old.id); }
-    const m = String(info.name || '').match(/^Ví công thức - dữ liệu - (.+) - recipebook\.bube-shop\.com$/), nm = m ? m[1] : (info.name === SHEET_TITLE ? 'Của ' + (owner.split('@')[0] || 'bạn') : info.name || 'Workspace');
+    let media = null; try { const v = await gx(`${SH}${sheet.id}/values/${encodeURIComponent('_data!A:A')}`); media = JSON.parse((v.values || []).map(r => r[0] || '').join('') || '{}').media || null; } catch (e) {}
+    let folderId = '';
+    if (media?.id && await joinAsk(media)) { const fd = await pickDocs('folder'); const f = fd && fd[0]; if (f && f.id === media.id) { folderId = f.id; const im = await pickDocs('files', f.id, MIME_IMG); if (im && im.length) toast(`Đã cấp quyền cho ${im.length} ảnh`); } else if (f) toast('Đây không phải thư mục ảnh của workspace'); }
+    const raw = String(info.name || ''), nm = raw.endsWith(SHEET_SUFFIX) ? raw.slice(0, -SHEET_SUFFIX.length) : (/^Ví công thức - dữ liệu/.test(raw) ? 'Của ' + (owner.split('@')[0] || 'bạn') : raw || 'Workspace');
     const role = String(owner).toLowerCase() === String(USER.email).toLowerCase() ? 'owner' : info.capabilities?.canEdit === false ? 'viewer' : 'editor';
-    const w = { id: 'j' + sheet.id, name: nm, role, folderId: folder.id, sheetId: sheet.id, ownerEmail: owner, synced: false, last: 0, joined: true };
+    const w = { id: 'j' + sheet.id, name: nm, role, folderId, sheetId: sheet.id, ownerEmail: owner, synced: false, last: 0, joined: true };
     WSL.list.push(w); wsSaveList(); await wsSwitch(w.id); toast('Đã tham gia workspace');
   } catch (e) { toast(friendlyDrive(e)); }
+}
+async function wsPickFolder() {
+  const w = WS(), media = S.meta.media; if (!media?.id || !pickReady()) return;
+  try { await getToken(true); closeModal(); const fd = await pickDocs('folder'), f = fd && fd[0]; if (!f) return; if (f.id !== media.id) return toast('Đây không phải thư mục ảnh của workspace'); wsPersist({ folderId: f.id }); SY.folder = f.id; toast('Đã chọn thư mục ảnh'); } catch (e) { toast(friendlyDrive(e)); }
 }
 async function wsPickImages() {
   const w = WS(); if (!w.folderId || !pickReady()) return;
@@ -1841,7 +1869,7 @@ function wsManageOpen() {
     ${own ? `<div class="row"><input id="wsName" class="sp" value="${esc(w.name)}" maxlength="60" autocomplete="off"><button class="btn" data-act="wsRenameDo">Lưu tên</button></div>` : `<div class="row"><b class="sp">${esc(w.name)}</b></div>`}
     <div class="sm mut" style="margin:8px 0">Chủ: ${esc(w.ownerEmail || '-')} · Vai trò của bạn: <b>${ROLE_VI[w.role]}</b></div>
     <div id="wsMem"></div>
-    ${w.folderId && CFG.GOOGLE_API_KEY ? '<div class="row" style="margin-top:10px"><button class="btn" data-act="wsPickImages">Chọn ảnh gốc để xem</button></div>' : ''}
+    ${CFG.GOOGLE_API_KEY && w.role !== 'owner' ? `<div class="row" style="margin-top:10px">${w.folderId ? '<button class="btn" data-act="wsPickImages">Chọn ảnh gốc để xem</button>' : S.meta.media?.id ? '<button class="btn" data-act="wsPickFolder">Chọn thư mục ảnh</button>' : ''}</div>` : ''}
     <div class="row" style="margin-top:12px"><button class="btn danger" data-act="wsLeave">Gỡ khỏi danh sách</button><span class="sp"></span><button class="btn" data-act="mmClose">Đóng</button></div>
     <div class="xs mut" style="margin-top:8px">Chỉ gỡ khỏi danh sách trên máy này. Dữ liệu trên Drive và trong máy vẫn giữ.</div>`);
   wsMembersLoad();
@@ -1849,7 +1877,7 @@ function wsManageOpen() {
 
 /* ============ Đồng bộ Google Sheet ============ */
 const SHEET_TITLE = 'Ví công thức - dữ liệu - recipebook.bube-shop.com', SHEET_PREFIX = 'Ví công thức - dữ liệu', FOLDER_TITLE = 'Ví công thức - recipebook.bube-shop.com', DRIVE = 'https://www.googleapis.com/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file', CHUNK = 40000;
-const SY = { on: false, state: 'idle', last: 0, err: '', id: '', folder: '', placed: false };
+const SY = { on: false, state: 'idle', last: 0, err: '', id: '', folder: '', root: '', placed: false };
 let gTok = null, gExp = 0; try { const t = JSON.parse(localStorage.getItem('rn-tok') || 'null'); if (t && t.exp > Date.now() + 120000) { gTok = t.tok; gExp = t.exp; } } catch (e) {}
 let tokClient = null, syncT = null, syncBusy = false;
 const syncLabel = () => !CFG.GOOGLE_CLIENT_ID ? '' : SY.state === 'busy' ? ' · ☁ Đang đồng bộ…' : SY.state === 'ok' ? ' · ☁ Đã lưu Google Sheet' : SY.state === 'need' ? ' · ⚠ Chưa nối Google Sheet' : SY.state === 'err' ? ' · ⚠ Chưa đồng bộ được' : '';
@@ -1875,32 +1903,41 @@ async function gx(url, opt = {}) {
 }
 const SH = 'https://sheets.googleapis.com/v4/spreadsheets/';
 const noAccess = () => { const e = new Error('Không mở được workspace này. Hãy mở Quản lý để chọn lại tệp được chia sẻ.'); e.noAccess = true; return e; };
+/* Một thư mục gốc cho mỗi người dùng; mỗi workspace là một bảng tính trong đó, ảnh/tệp của workspace nằm trong một thư mục con. */
+async function driveFind(name, mime, parent) {
+  const q = encodeURIComponent(`name='${qs(name)}' and mimeType='${mime}' and trashed=false${parent ? ` and '${parent}' in parents` : ''}`);
+  return (await gx(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`)).files?.[0]?.id || '';
+}
+const MIME_FOLDER = 'application/vnd.google-apps.folder';
+async function ensureRoot() {
+  const keep = () => { let ch = false; WSL.list.forEach(x => { if (x.role === 'owner' && x.rootId !== SY.root) { x.rootId = SY.root; ch = true; } }); if (ch) wsSaveList(); return SY.root; };
+  if (SY.root) { try { const f = await gx(`${DRIVE}/${SY.root}?fields=id,trashed`); if (!f.trashed) return keep(); } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } SY.root = ''; }
+  SY.root = await driveFind(FOLDER_TITLE, MIME_FOLDER) || (await gx(DRIVE + '?fields=id', { method: 'POST', body: JSON.stringify({ name: FOLDER_TITLE, mimeType: MIME_FOLDER }) })).id;
+  return keep();
+}
+/* Thư mục tệp của workspace (ảnh, PDF, đính kèm). Chủ: thư mục con trong thư mục gốc. Thành viên: thư mục được chọn khi tham gia (có thể trống). */
 async function ensureFolder() {
-  const w = WS(), own = w.role === 'owner';
-  if (SY.folder) { try { const f = await gx(`${DRIVE}/${SY.folder}?fields=id,trashed`); if (!f.trashed) return SY.folder; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } if (!own) return ''; SY.folder = ''; }
-  if (!own) return '';
-  const q = encodeURIComponent(`name='${qs(wsNames(w).folder)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const f = await gx(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
-  SY.folder = f.files?.length ? f.files[0].id : (await gx(DRIVE + '?fields=id', { method: 'POST', body: JSON.stringify({ name: wsNames(w).folder, mimeType: 'application/vnd.google-apps.folder' }) })).id;
-  wsPersist({ folderId: SY.folder }); return SY.folder;
+  const w = WS();
+  if (w.role !== 'owner') return SY.folder || '';
+  if (SY.folder && w.sub) { try { const f = await gx(`${DRIVE}/${SY.folder}?fields=id,trashed`); if (!f.trashed) return SY.folder; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } SY.folder = ''; }
+  const root = await ensureRoot(), nm = wsNames(w).media;
+  SY.folder = await driveFind(nm, MIME_FOLDER, root) || (await gx(DRIVE + '?fields=id', { method: 'POST', body: JSON.stringify({ name: nm, mimeType: MIME_FOLDER, parents: [root] }) })).id;
+  wsPersist({ folderId: SY.folder, sub: true }); return SY.folder;
 }
 async function ensureSheet() {
   const w = WS(), own = w.role === 'owner', nm = wsNames(w); let ok = false;
   if (SY.id) { try { await gx(SH + SY.id + '?fields=spreadsheetId'); ok = true; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; if (!own) throw noAccess(); SY.id = ''; } }
   if (!ok) {
     if (!own) throw noAccess();
-    const q = encodeURIComponent(`name='${qs(nm.sheet)}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`);
-    const f = await gx(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
-    if (f.files?.length) SY.id = f.files[0].id;
-    else SY.id = (await gx(SH, { method: 'POST', body: JSON.stringify({ properties: { title: nm.sheet }, sheets: [{ properties: { title: '_data' } }, { properties: { title: 'Công thức' } }, { properties: { title: 'Nguyên vật liệu' } }] }) })).spreadsheetId;
+    SY.id = await driveFind(nm.sheet, MIME_SHEET) || (w.legacy ? await driveFind(nm.old, MIME_SHEET) : '')
+      || (await gx(SH, { method: 'POST', body: JSON.stringify({ properties: { title: nm.sheet }, sheets: [{ properties: { title: '_data' } }, { properties: { title: 'Công thức' } }, { properties: { title: 'Nguyên vật liệu' } }] }) })).spreadsheetId;
   }
   wsPersist({ sheetId: SY.id });
   if (!own) { try { const c = await gx(`${DRIVE}/${SY.id}?fields=capabilities(canEdit)`), nr = c.capabilities?.canEdit === false ? 'viewer' : 'editor'; if (nr !== w.role) { wsPersist({ role: nr }); renderTop(); } } catch (e) {} return SY.id; }
-  const fid = await ensureFolder();
   if (!SY.placed) {
-    const info = await gx(`${DRIVE}/${SY.id}?fields=name,parents`), par = info.parents || [], other = par.filter(x => x !== fid);
-    if (!par.includes(fid) || other.length || info.name !== nm.sheet)
-      await gx(`${DRIVE}/${SY.id}?fields=id${par.includes(fid) ? '' : '&addParents=' + fid}${other.length ? '&removeParents=' + other.join(',') : ''}`, { method: 'PATCH', body: JSON.stringify({ name: nm.sheet }) });
+    const root = await ensureRoot(), info = await gx(`${DRIVE}/${SY.id}?fields=name,parents`), par = info.parents || [], other = par.filter(x => x !== root);
+    if (!par.includes(root) || other.length || info.name !== nm.sheet)
+      await gx(`${DRIVE}/${SY.id}?fields=id${par.includes(root) ? '' : '&addParents=' + root}${other.length ? '&removeParents=' + other.join(',') : ''}`, { method: 'PATCH', body: JSON.stringify({ name: nm.sheet }) });
     SY.placed = true;
   }
   return SY.id;
@@ -1937,7 +1974,7 @@ async function pullRemote() {
   const txt = (v.values || []).map(r => r[0] || '').join(''); if (!txt.trim()) return null;
   try { return JSON.parse(txt); } catch (e) { throw new Error('Dữ liệu trên Google Sheet bị hỏng (tab _data). Không ghi đè để tránh mất công thức.'); }
 }
-function payload() { return { app: 'recipe-notebook', version: 2, savedAt: Date.now(), recipes: S.recipes.map(r => ({ ...r, chat: undefined, draft: null, images: (r.images || []).map(({ data, ...im }) => im) })), materials: S.materials, deleted: S.meta.deleted || {} }; }
+function payload() { return { app: 'recipe-notebook', version: 2, savedAt: Date.now(), recipes: S.recipes.map(r => ({ ...r, chat: undefined, draft: null, images: (r.images || []).map(({ data, ...im }) => im) })), materials: S.materials, deleted: S.meta.deleted || {}, media: isOwner() ? (WS().sub && WS().folderId ? { id: WS().folderId, name: wsNames(WS()).media } : null) : (S.meta.media || null) }; }
 async function pushRemote() {
   const js = JSON.stringify(payload()), rows = []; for (let i = 0; i < js.length; i += CHUNK) rows.push([js.slice(i, i + CHUNK)]);
   const rc = [['Tên món', 'Phân loại', 'Số phiên bản', 'Giá cả mẻ (đ)', 'Giá 1 đơn vị (đ)', 'Đơn vị', 'Ảnh đại diện (link)', 'Nguồn công thức', 'Cập nhật']].concat(S.recipes.filter(r => !r.archived).map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), cv = coverOf(r); return [r.name, r.category || '', r.versions.length, st && st.hasCost ? Math.round(st.cost) : '', st && st.hasCost && yq ? Math.round(st.cost / yq) : '', v?.yield?.unit || '', cv ? (cv.url || cv.link || '') : '', (v?.sources || []).map(x => x.url).join(' '), fmtDate(r.updatedAt)]; }));
@@ -1948,7 +1985,7 @@ async function pushRemote() {
 function mergeData(d) {
   const me = String(USER?.email || '').toLowerCase(), last = WS()?.last || 0, cf = [], upd = new Set();
   const note = (x, o) => { const who = String(x.updatedBy || ''); if (!last || !who || who.toLowerCase() === me) return; if (o && (o.updatedAt || 0) > last) cf.push({ name: x.name, who }); else upd.add(who); };
-  S.meta.deleted = S.meta.deleted || {};
+  S.meta.deleted = S.meta.deleted || {}; if (d.media) S.meta.media = d.media;
   Object.entries(d.deleted || {}).forEach(([k, v]) => { if ((S.meta.deleted[k] || 0) < v) S.meta.deleted[k] = v; });
   (d.recipes || []).forEach(x => { const o = R(x.id); if (!o) { note(x, null); x.chat = x.chat || []; S.recipes.push(x); } else if ((x.updatedAt || 0) > (o.updatedAt || 0)) { note(x, o); x.chat = o.chat || []; x.draft = o.draft || null; const loc = new Map((o.images || []).map(i => [i.id, i])); (x.images || []).forEach(i => { const l = loc.get(i.id); if (l && l.data) i.data = l.data; }); S.recipes[S.recipes.indexOf(o)] = x; } });
   S.recipes = S.recipes.filter(r => !((S.meta.deleted[r.id] || 0) >= (r.updatedAt || 0)));
