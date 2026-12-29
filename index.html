@@ -70,7 +70,7 @@ textarea{resize:vertical;min-height:90px}
 .item b{display:block}
 .side-bot{border-top:1px solid var(--line);padding:10px;display:flex;gap:6px;flex-wrap:wrap}
 .status{font-size:12px;color:var(--mut);padding:0 12px 8px}
-.catr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.catr:last-child{border-bottom:0}.catn{min-width:0;border-color:transparent;background:transparent}.catn:hover,.catn:focus{border-color:var(--line);background:#fff}.catf{max-width:42%;flex:none;width:auto}
+.catr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.catr:last-child{border-bottom:0}.catf{max-width:42%;flex:none;width:auto}
 .robar{position:sticky;top:0;z-index:6;height:30px;line-height:30px;padding:0 var(--gx,16px);background:#efe9e2;color:#5b4a3c;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
 .banner{background:var(--warn2);color:var(--warn);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #ecd9a7}
 .head{padding:18px 22px 0;background:var(--bg);position:sticky;top:0;z-index:5}
@@ -305,7 +305,7 @@ a{color:var(--acc-d)}
 }
 @media (max-width:560px){.rgrid{grid-template-columns:1fr}.cover{aspect-ratio:16/9}}
 .catv{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.catr.ed{flex-wrap:wrap}.catr.ed>input{flex:1 1 100%}.catr .cb{display:flex;align-items:center;gap:6px;flex:1 1 100%}
+.catr.edit{flex-wrap:wrap}.catr.edit>input{flex:1 1 100%}.catr .cb{display:flex;align-items:center;gap:6px;flex:1 1 100%}
 .kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.kv:last-of-type{border-bottom:0}.kv b{min-width:0;overflow-wrap:anywhere;text-align:right;font-weight:600}
 .kvb{padding:9px 0}.kvb .sm{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .fly{position:fixed;z-index:30;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(60,40,20,.18),0 1px 3px rgba(60,40,20,.12);padding:6px;min-width:230px;max-width:320px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
@@ -358,7 +358,7 @@ a.btn.pri{color:#fff}
 }
 textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;padding:12px 14px;resize:none}
 @media (max-width:820px){textarea.ai-in{min-height:110px}}
-.grid th,.grid td{border:1px solid var(--line)}.grid th{background:#faf6f0;position:sticky;top:0}
+.grid th{background:var(--card);position:sticky;top:0}
 .grid td.ac{width:44px;text-align:center;padding:2px}.grid td.num{text-align:right}.grid td:first-child{min-width:150px}.grid .tag{white-space:nowrap}
 @media (max-width:820px){.grid th,.grid td{padding:8px 6px;font-size:14px}}
 /* khung trang căn giữa (desktop) */
@@ -393,9 +393,25 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 .wsb{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;margin-left:6px;line-height:34px;padding-top:0;padding-bottom:0}.wsb .chev{opacity:.6}
 .wsl{display:flex;flex-direction:column;gap:6px}.wsi{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}.wsi.on{border-color:var(--acc);background:var(--acc2)}.wsn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){.top h1{font-size:16px}}
-.mems{display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow:auto}.mem{display:flex;align-items:center;gap:8px;min-height:40px}.mem select{width:auto;min-height:36px}.mem.ed{flex-wrap:wrap}.mem.ed .wsn{flex:1 1 100%}.mem.ed .btn.pri{margin-left:auto}
+.mems{display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow:auto}.mem{display:flex;align-items:center;gap:8px;min-height:40px}.mem select{width:auto;min-height:36px}.mem.edit{flex-wrap:wrap}.mem.edit .wsn{flex:1 1 100%}.mem.edit .btn.pri{margin-left:auto}
 #wsMem .row select{width:auto;min-height:40px}
 body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="edit"],body.ro [data-act="barOpen"],body.ro [data-act="addMat"]{display:none!important}
+
+/* ===== Viền: mỗi lớp tối đa MỘT khung (--line, --r). Trong khung chỉ dùng đường kẻ mảnh hoặc nền nhạt ===== */
+.card .card,.card .agcard,.card .aibar{border:0;background:var(--bg)}
+.tw,.card table{border:0}
+.grid th,.grid td,.vt th,.vt td,.cmpt th,.cmpt td,.msg th,.msg td{border:0;border-bottom:1px solid var(--line)}
+.grid tbody tr:last-child td,.vt tbody tr:last-child td,.cmpt tbody tr:last-child td{border-bottom:0}
+.card input:not([type=checkbox]):not([type=radio]):not([type=file]),.card select,.card textarea{border-color:transparent;background:var(--bg)}
+.card input:not([type=checkbox]):not([type=radio]):focus,.card select:focus,.card textarea:focus{border-color:var(--acc);background:#fff}
+#agent{border-left:0}
+.msg.ai{border:0;background:var(--bg)}
+.models,.pdfl{border:0;background:var(--bg)}.models div{border-bottom:1px solid var(--line)}.models div:last-child{border-bottom:0}
+.gal .th{border:0}
+/* nút biểu tượng trong dòng danh sách: không viền, chỉ hiện nền khi trỏ */
+.grid .btn.ico,.catr .btn.ico:not(.pri):not(.danger),.mem .btn.ico:not(.danger){border-color:transparent;background:transparent}
+.grid .btn.ico:hover,.catr .btn.ico:hover,.mem .btn.ico:hover{background:var(--acc2)}
+@media (max-width:1180px){.grid .hm{display:none}}
 </style>
 </head>
 <body>
@@ -1325,7 +1341,7 @@ function catApplyDelete(c, target) {
 function catsPageHtml() {
   const ro = RO(), L = catList();
   const row = (c, i) => UI.catEdit === c.id && !ro
-    ? `<div class="catr ed"><input id="catEditIn" value="${esc(UI.catDraft ?? c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"><div class="cb"><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button><span class="sp"></span><button class="btn sm" data-act="catCancel">Huỷ</button><button class="btn sm pri" data-act="catSave" data-id="${esc(c.id)}">Lưu</button></div></div>`
+    ? `<div class="catr edit"><input id="catEditIn" value="${esc(UI.catDraft ?? c.name)}" maxlength="40" autocomplete="off" aria-label="Tên nhóm"><div class="cb"><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="-1" aria-label="Lên"${i ? '' : ' disabled'}>↑</button><button class="btn sm ico" data-act="catMove" data-id="${esc(c.id)}" data-d="1" aria-label="Xuống"${i < L.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm ico danger" data-act="catDel" data-id="${esc(c.id)}" aria-label="Xoá nhóm">${icoSvg('trash')}</button><span class="sp"></span><button class="btn sm" data-act="catCancel">Huỷ</button><button class="btn sm pri" data-act="catSave" data-id="${esc(c.id)}">Lưu</button></div></div>`
     : `<div class="catr"><span class="catv">${esc(c.name)}</span><span class="tag" title="Số món">${catCount(c)}</span>${ro ? '' : `<button class="btn sm ico" data-act="catEdit" data-id="${esc(c.id)}" aria-label="Sửa" title="Sửa">${icoSvg('pencil')}</button>`}</div>`;
   return `<div class="head"><div class="row"><h2 class="sp">🏷 Nhóm món</h2>${ro ? '' : '<button class="btn pri" data-act="catNew">＋ Nhóm mới</button>'}</div></div>
   <div class="body"><div class="card" style="padding:4px 12px">${L.length ? L.map(row).join('') : '<div class="empty sm">Chưa có nhóm nào.</div>'}</div></div>`;
@@ -2187,7 +2203,7 @@ function wsMemDraw() {
   const box = $('#wsMem'); if (!box) return;
   box.innerHTML = `<div class="mems">${WS_MEM.map(p => { const em = p.emailAddress || '', nm = esc(em || p.displayName || '');
     if (p.role === 'owner') return `<div class="mem"><span class="sp wsn">${nm}</span><span class="tag main">Chủ</span></div>`;
-    if (UI.wsEdit === em) return `<div class="mem ed"><span class="sp wsn">${nm}</span><select id="wsRoleSel" aria-label="Vai trò"><option value="reader"${p.role === 'reader' ? ' selected' : ''}>Xem</option><option value="writer"${p.role === 'writer' ? ' selected' : ''}>Sửa</option></select><button class="btn sm ico danger" data-act="wsKick" data-id="${esc(em)}" aria-label="Gỡ khỏi workspace" title="Gỡ khỏi workspace">${icoSvg('trash')}</button><button class="btn sm" data-act="wsRoleCancel">Huỷ</button><button class="btn sm pri" data-act="wsRoleSave" data-id="${esc(em)}">Lưu</button></div>`;
+    if (UI.wsEdit === em) return `<div class="mem edit"><span class="sp wsn">${nm}</span><select id="wsRoleSel" aria-label="Vai trò"><option value="reader"${p.role === 'reader' ? ' selected' : ''}>Xem</option><option value="writer"${p.role === 'writer' ? ' selected' : ''}>Sửa</option></select><button class="btn sm ico danger" data-act="wsKick" data-id="${esc(em)}" aria-label="Gỡ khỏi workspace" title="Gỡ khỏi workspace">${icoSvg('trash')}</button><button class="btn sm" data-act="wsRoleCancel">Huỷ</button><button class="btn sm pri" data-act="wsRoleSave" data-id="${esc(em)}">Lưu</button></div>`;
     return `<div class="mem"><span class="sp wsn">${nm}</span><span class="tag">${p.role === 'writer' ? 'Sửa' : 'Xem'}</span><button class="btn sm ico" data-act="wsRoleEdit" data-id="${esc(em)}" aria-label="Sửa vai trò" title="Sửa vai trò">${icoSvg('pencil')}</button></div>`; }).join('')}</div>
   ${UI.wsInv ? `<div class="row" style="margin-top:10px"><input id="wsInv" class="sp" inputmode="email" placeholder="Email người được mời" autocomplete="off"><select id="wsInvRole" aria-label="Vai trò"><option value="writer">Sửa</option><option value="reader">Xem</option></select><button class="btn" data-act="wsInvCancel">Huỷ</button><button class="btn pri" data-act="wsInvite">Mời</button></div>` : `<div class="row" style="margin-top:10px"><button class="btn" data-act="wsInvOpen">＋ Mời người</button></div>`}`;
 }
