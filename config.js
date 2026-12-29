@@ -4,7 +4,7 @@
 window.APP_CONFIG = {
   GOOGLE_CLIENT_ID: '421865870922-soah0o4cbtkmiqmqagpq0fvmoa5jiff9.apps.googleusercontent.com',
   /* Google Picker (tham gia workspace): GOOGLE_API_KEY tạo trong Google Cloud (Credentials, API key, chỉ cho Picker API + giới hạn theo domain). GOOGLE_APP_ID là số dự án. */
-  GOOGLE_API_KEY: '',
+  GOOGLE_API_KEY: 'AIzaSyAiHlvHujkAoMehntrBhhwdMd0XUeKoPhM',
   GOOGLE_APP_ID: '421865870922',
   ALLOWED_EMAILS: []
 };
