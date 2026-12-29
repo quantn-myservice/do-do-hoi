@@ -355,6 +355,9 @@ textarea.ai-in{min-height:120px;max-height:55vh;font-size:16px;line-height:1.5;p
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chips .chip{flex:none;white-space:nowrap}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .vnote{margin:2px 0;cursor:pointer}.vcard .row .btn.sm{padding:0 10px}
 .cmeta{flex-wrap:nowrap}.cmeta .qin{width:84px;flex:none;min-height:36px;text-align:center;font-weight:600}
+.wsb{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;margin-left:6px;line-height:34px;padding-top:0;padding-bottom:0}.wsb .chev{opacity:.6}
+.wsl{display:flex;flex-direction:column;gap:6px}.wsi{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}.wsi.on{border-color:var(--acc);background:var(--acc2)}.wsn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:820px){.top h1{font-size:16px}}
 </style>
 </head>
 <body>
@@ -396,6 +399,10 @@ const store = {
     if (this.mode === 'idb') { try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch (e) { this.mode = 'ls'; } }
     const s = localStorage.getItem('rn-' + k); return s ? JSON.parse(s) : undefined;
   },
+  async del(k) {
+    if (this.mode === 'idb') { try { const db = await idb(); await new Promise((res, rej) => { const q = db.transaction('kv', 'readwrite'); q.objectStore('kv').delete(k); q.oncomplete = res; q.onerror = () => rej(q.error); }); return; } catch (e) { this.mode = 'ls'; } }
+    localStorage.removeItem('rn-' + k);
+  },
   async set(k, v) {
     if (this.mode === 'idb') { try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); return; } catch (e) { this.mode = 'ls'; } }
     localStorage.setItem('rn-' + k, JSON.stringify(v));
@@ -419,7 +426,7 @@ let saveT;
 function save() { setStatus('Đang lưu…'); clearTimeout(saveT); saveT = setTimeout(flush, 300); }
 async function flush() {
   clearTimeout(saveT);
-  try { await store.set('db', S); UI.saveErr = false; setStatus('✓ Đã lưu trong máy này'); fileBackupSoon(); syncSoon(); }
+  try { await store.set(DBK(), S); UI.saveErr = false; setStatus('✓ Đã lưu trong máy này'); fileBackupSoon(); syncSoon(); }
   catch (e) { UI.saveErr = true; setStatus('⚠ KHÔNG lưu được! Hãy tải bản sao lưu ngay.'); }
 }
 function setStatus(t) { UI.stTxt = t || ''; const e = $('#status'); if (e) { e.textContent = UI.stTxt + (typeof syncLabel === 'function' ? syncLabel() : ''); e.style.color = UI.saveErr ? 'var(--bad)' : ''; } }
@@ -536,7 +543,7 @@ function render() {
   a.innerHTML = `<header class="top"></header><aside></aside><div class="scrim" data-act="drawer"></div><main id="main"></main>`; renderSide(); renderMain();
 }
 function topHtml() {
-  return `<button class="btn sm menu" data-act="drawer" aria-label="Menu">☰</button><h1>Ví công thức</h1><span class="sp"></span>${userBtn()}`;
+  return `<button class="btn sm menu" data-act="drawer" aria-label="Menu">☰</button><h1>Ví công thức</h1>${USER && WSL.list.length ? `<button class="btn sm wsb" data-act="wsMenu" title="Workspace">${esc(WS().name)} <span class="chev">▾</span></button>` : ''}<span class="sp"></span>${userBtn()}`;
 }
 function renderTop() { const t = $('.top'); if (t) t.innerHTML = topHtml(); setStatus(UI.stTxt); }
 function renderSide() { const a = $('aside'); if (a) a.innerHTML = sideHtml(); renderTop(); }
@@ -1167,6 +1174,12 @@ const ACT = {
   swap: () => { [UI.cmpA, UI.cmpB] = [UI.cmpB, UI.cmpA]; renderMain(); },
   aiCompare: () => { const r = cur(), A = verById(r, UI.cmpA), B = verById(r, UI.cmpB); sendAI(`So sánh phiên bản v${A.no} và v${B.no} của công thức này: những thay đổi nào quan trọng nhất, ảnh hưởng gì đến kết cấu/hương vị/chi phí, và bản nào đáng dùng hơn? Giải thích đơn giản.`, `=== HAI PHIÊN BẢN CẦN SO SÁNH ===\n${versionText(r, A)}\n\n${versionText(r, B)}`); },
   analyze: () => sendAI(QUICK[0][1]),
+  mmClose: () => closeModal(),
+  wsMenu: wsMenuOpen, wsNew: wsNewOpen, wsManage: wsManageOpen,
+  wsSwitch: d => { closeModal(); wsSwitch(d.id); },
+  wsCreate: () => wsCreate($('#wsName')?.value),
+  wsRenameDo: async () => { await wsRename($('#wsName')?.value); toast('Đã lưu tên'); },
+  wsLeave: () => { if (confirm('Gỡ workspace này khỏi danh sách trên máy? Dữ liệu trên Drive vẫn còn.')) wsRemove(); },
   moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v;
     modal(`<div class="mm">${view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button><label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : ''}<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}</div>`); },
   mmDo: d => { closeModal(); ACT[d.id] && ACT[d.id]({}); },
@@ -1493,7 +1506,7 @@ function agHistMsg(m) {
   return { role: 'assistant', content: JSON.stringify({ reply: m.content || '', actions: (m.actions || []).map(a => ({ type: a.type, recipeId: a.recipeId, name: a.data?.name, trangThai: AG_STATUS[a.status] })) }) };
 }
 let agSaveT;
-const agSave = () => { clearTimeout(agSaveT); agSaveT = setTimeout(() => { store.set('db', S).catch(() => {}); }, 400); };
+const agSave = () => { clearTimeout(agSaveT); agSaveT = setTimeout(() => { store.set(DBK(), S).catch(() => {}); }, 400); };
 async function agentSend(text) {
   const ag = UI.ag; text = String(text || '').trim(); if ((!text && !ag.att.length) || ag.busy) return;
   if (!ST.apiKey) { toast('Cần bật AI trước (dán khoá OpenRouter)'); return openSettings(); }
@@ -1632,7 +1645,7 @@ function openAccount() {
 }
 function signOut() {
   try { google.accounts.id.disableAutoSelect(); } catch (e) {}
-  try { localStorage.removeItem('rn-tok'); } catch (e) {} localStorage.removeItem('rn-user'); localStorage.removeItem('rn-sync'); localStorage.removeItem('rn-sheet-id'); localStorage.removeItem('rn-folder-id'); SY.folder = ''; SY.placed = false; SY.on = false; SY.id = ''; SY.state = 'idle'; gTok = null; USER = null; showLogin();
+  try { localStorage.removeItem('rn-tok'); } catch (e) {} localStorage.removeItem('rn-user'); SY.folder = ''; SY.placed = false; SY.on = false; SY.id = ''; SY.state = 'idle'; WSL = { list: [], cur: '' }; gTok = null; USER = null; showLogin();
 }
 function acceptUser(u) {
   const allow = (CFG.ALLOWED_EMAILS || []).map(x => x.toLowerCase());
@@ -1656,10 +1669,87 @@ function showLogin() {
   document.head.appendChild(sc);
 }
 
+/* ============ Workspace: mỗi workspace là một thư mục Drive + một Google Sheet ============ */
+const ROLE_VI = { owner: 'Chủ', editor: 'Sửa', viewer: 'Xem' };
+const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
+let WSL = { list: [], cur: '' };
+const WS = () => WSL.list.find(w => w.id === WSL.cur) || WSL.list[0];
+const RO = () => WS()?.role === 'viewer';
+const isOwner = () => WS()?.role === 'owner';
+const DBK = id => 'db:' + (id || WSL.cur);
+const freshS = () => ({ recipes: [], prices: {}, materials: [], meta: { lastExport: 0, created: Date.now() } });
+function wsSaveList() { try { localStorage.setItem(wsKey(), JSON.stringify(WSL)); } catch (e) {} }
+function wsPersist(patch) { const w = WS(); if (w) { Object.assign(w, patch); wsSaveList(); } }
+function wsLoad() {
+  try { WSL = JSON.parse(localStorage.getItem(wsKey()) || 'null') || { list: [], cur: '' }; } catch (e) { WSL = { list: [], cur: '' }; }
+  if (!WSL.list.length) {
+    const w = { id: 'w' + uid(), name: 'Của tôi', role: 'owner', folderId: localStorage.getItem('rn-folder-id') || '', sheetId: localStorage.getItem('rn-sheet-id') || '', ownerEmail: USER?.email || '', synced: localStorage.getItem('rn-sync') === '1', last: 0, legacy: true, migrate: true };
+    WSL = { list: [w], cur: w.id }; wsSaveList();
+  }
+  if (!WSL.list.some(w => w.id === WSL.cur)) WSL.cur = WSL.list[0].id;
+}
+function syLoad() { const w = WS(); Object.assign(SY, { on: !!w.synced, state: 'idle', last: w.last || 0, err: '', id: w.sheetId || '', folder: w.folderId || '', placed: false }); }
+async function wsMigrateData() {
+  const w = WS(); if (!w.migrate) return;
+  const old = await store.get('db');
+  if (old) { if (!(await store.get(DBK()))) await store.set(DBK(), old); await store.del('db'); }
+  ['rn-sheet-id', 'rn-folder-id', 'rn-sync'].forEach(k => localStorage.removeItem(k)); wsPersist({ migrate: false });
+}
+const wsNames = w => w.legacy ? { folder: FOLDER_TITLE, sheet: SHEET_TITLE } : { folder: `Ví công thức - ${w.name} - recipebook.bube-shop.com`, sheet: `Ví công thức - dữ liệu - ${w.name} - recipebook.bube-shop.com` };
+const qs = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+async function wsLoadData() {
+  S = freshS();
+  try { const d = await store.get(DBK()); if (d) { S = Object.assign(S, d); S.recipes.forEach(r => (r.chat || []).forEach(m => { if (m.streaming) { m.streaming = false; if (!m.content) m.error = 'Bị gián đoạn, hãy hỏi lại.'; } })); } } catch (e) { UI.saveErr = true; }
+  migrate();
+}
+async function wsSwitch(id) {
+  if (id === WSL.cur || !WSL.list.some(w => w.id === id)) return;
+  clearTimeout(syncT); for (let i = 0; i < 50 && syncBusy; i++) await new Promise(r => setTimeout(r, 200));
+  await flush();
+  WSL.cur = id; wsSaveList(); syLoad(); await wsLoadData();
+  Object.assign(UI, { sel: null, page: 'recipes', tab: 'view', viewVer: null, editing: false, bar: null, barTxt: '', barAtt: [], q: '', filter: 'active', drawer: false, scale: 1, cmpA: null, cmpB: null });
+  render(); agDraw(); setStatus(S.recipes.length ? '✓ Đã lưu trong máy này' : '');
+  if (CFG.GOOGLE_CLIENT_ID) syncNow(!SY.id && isOwner());
+}
+async function wsCreate(name) {
+  name = String(name || '').trim().slice(0, 60); if (!name) return toast('Nhập tên workspace');
+  const w = { id: 'w' + uid(), name, role: 'owner', folderId: '', sheetId: '', ownerEmail: USER?.email || '', synced: false, last: 0 };
+  WSL.list.push(w); wsSaveList(); closeModal(); await wsSwitch(w.id);
+}
+async function wsRename(name) {
+  const w = WS(); name = String(name || '').trim().slice(0, 60); if (!name || name === w.name) return;
+  wsPersist({ name, legacy: false }); renderTop();
+  if (w.role === 'owner' && CFG.GOOGLE_CLIENT_ID && (w.folderId || w.sheetId)) {
+    try { await getToken(false); const n = wsNames(w); if (w.folderId) await gx(`${DRIVE}/${w.folderId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.folder }) }); if (w.sheetId) await gx(`${DRIVE}/${w.sheetId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ name: n.sheet }) }); } catch (e) { toast('Đã đổi tên trong app, chưa đổi được tên trên Drive'); }
+  }
+}
+async function wsRemove() {
+  if (WSL.list.length < 2) return toast('Cần giữ ít nhất một workspace');
+  const id = WSL.cur, next = WSL.list.find(w => w.id !== id); await wsSwitch(next.id);
+  WSL.list = WSL.list.filter(w => w.id !== id); wsSaveList(); closeModal(); renderTop(); toast('Đã gỡ khỏi danh sách');
+}
+function wsMenuOpen() {
+  modal(`<h2>Workspace</h2><div class="wsl">${WSL.list.map(w => `<button class="wsi ${w.id === WSL.cur ? 'on' : ''}" data-act="wsSwitch" data-id="${esc(w.id)}"><span class="sp wsn">${esc(w.name)}</span><span class="tag ${w.role === 'owner' ? 'main' : ''}">${ROLE_VI[w.role]}</span>${w.id === WSL.cur ? icoSvg('check') : ''}</button>`).join('')}</div>
+    <div class="mm" style="margin-top:12px"><button class="btn" data-act="wsNew">＋ Tạo workspace</button>${ACT.wsJoin ? `<button class="btn" data-act="wsJoin">${icoSvg('link')} Tham gia workspace</button>` : ''}<button class="btn" data-act="wsManage">${icoSvg('sliders')} Quản lý</button></div>`);
+}
+function wsNewOpen() {
+  modal(`<h2>Tạo workspace</h2><input id="wsName" placeholder="Tên workspace" maxlength="60" autocomplete="off"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" data-act="wsCreate">Tạo</button></div>`);
+  setTimeout(() => $('#wsName')?.focus(), 50);
+}
+function wsManageOpen() {
+  const w = WS(), own = w.role === 'owner';
+  modal(`<h2>Quản lý workspace</h2>
+    ${own ? `<div class="row"><input id="wsName" class="sp" value="${esc(w.name)}" maxlength="60" autocomplete="off"><button class="btn" data-act="wsRenameDo">Lưu tên</button></div>` : `<div class="row"><b class="sp">${esc(w.name)}</b></div>`}
+    <div class="sm mut" style="margin:8px 0">Chủ: ${esc(w.ownerEmail || '-')} · Vai trò của bạn: <b>${ROLE_VI[w.role]}</b></div>
+    <div id="wsMem"></div>
+    <div class="row" style="margin-top:12px"><button class="btn danger" data-act="wsLeave">Gỡ khỏi danh sách</button><span class="sp"></span><button class="btn" data-act="mmClose">Đóng</button></div>
+    <div class="xs mut" style="margin-top:8px">Chỉ gỡ khỏi danh sách trên máy này. Dữ liệu trên Drive và trong máy vẫn giữ.</div>`);
+  if (typeof wsMembersLoad === 'function') wsMembersLoad();
+}
+
 /* ============ Đồng bộ Google Sheet ============ */
 const SHEET_TITLE = 'Ví công thức - dữ liệu - recipebook.bube-shop.com', SHEET_PREFIX = 'Ví công thức - dữ liệu', FOLDER_TITLE = 'Ví công thức - recipebook.bube-shop.com', DRIVE = 'https://www.googleapis.com/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file', CHUNK = 40000;
-const SY = { on: localStorage.getItem('rn-sync') === '1', state: 'idle', last: 0, err: '', id: localStorage.getItem('rn-sheet-id') || '' };
-SY.folder = localStorage.getItem('rn-folder-id') || '';
+const SY = { on: false, state: 'idle', last: 0, err: '', id: '', folder: '', placed: false };
 let gTok = null, gExp = 0; try { const t = JSON.parse(localStorage.getItem('rn-tok') || 'null'); if (t && t.exp > Date.now() + 120000) { gTok = t.tok; gExp = t.exp; } } catch (e) {}
 let tokClient = null, syncT = null, syncBusy = false;
 const syncLabel = () => !CFG.GOOGLE_CLIENT_ID ? '' : SY.state === 'busy' ? ' · ☁ Đang đồng bộ…' : SY.state === 'ok' ? ' · ☁ Đã lưu Google Sheet' : SY.state === 'need' ? ' · ⚠ Chưa nối Google Sheet' : SY.state === 'err' ? ' · ⚠ Chưa đồng bộ được' : '';
@@ -1678,34 +1768,39 @@ async function getToken(interactive) {
     tokClient.requestAccessToken({ prompt: interactive ? '' : 'none', login_hint: USER?.email });
   });
 }
-async function gapi(url, opt = {}) {
+async function gx(url, opt = {}) {
   const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + gTok, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   if (!r.ok) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch (e) {} const e = new Error(m || ('HTTP ' + r.status)); e.status = r.status; throw e; }
   return r.status === 204 ? null : r.json();
 }
 const SH = 'https://sheets.googleapis.com/v4/spreadsheets/';
+const noAccess = () => { const e = new Error('Không mở được workspace này. Hãy mở Quản lý để chọn lại tệp được chia sẻ.'); e.noAccess = true; return e; };
 async function ensureFolder() {
-  if (SY.folder) { try { const f = await gapi(`${DRIVE}/${SY.folder}?fields=id,trashed`); if (!f.trashed) return SY.folder; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } SY.folder = ''; }
-  const q = encodeURIComponent(`name='${FOLDER_TITLE}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const f = await gapi(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
-  SY.folder = f.files?.length ? f.files[0].id : (await gapi(DRIVE + '?fields=id', { method: 'POST', body: JSON.stringify({ name: FOLDER_TITLE, mimeType: 'application/vnd.google-apps.folder' }) })).id;
-  localStorage.setItem('rn-folder-id', SY.folder); return SY.folder;
+  const w = WS(), own = w.role === 'owner';
+  if (SY.folder) { try { const f = await gx(`${DRIVE}/${SY.folder}?fields=id,trashed`); if (!f.trashed) return SY.folder; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; } if (!own) return ''; SY.folder = ''; }
+  if (!own) return '';
+  const q = encodeURIComponent(`name='${qs(wsNames(w).folder)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const f = await gx(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
+  SY.folder = f.files?.length ? f.files[0].id : (await gx(DRIVE + '?fields=id', { method: 'POST', body: JSON.stringify({ name: wsNames(w).folder, mimeType: 'application/vnd.google-apps.folder' }) })).id;
+  wsPersist({ folderId: SY.folder }); return SY.folder;
 }
 async function ensureSheet() {
-  let ok = false;
-  if (SY.id) { try { await gapi(SH + SY.id + '?fields=spreadsheetId'); ok = true; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; SY.id = ''; } }
+  const w = WS(), own = w.role === 'owner', nm = wsNames(w); let ok = false;
+  if (SY.id) { try { await gx(SH + SY.id + '?fields=spreadsheetId'); ok = true; } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; if (!own) throw noAccess(); SY.id = ''; } }
   if (!ok) {
-    const q = encodeURIComponent(`name contains '${SHEET_PREFIX}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`);
-    const f = await gapi(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
+    if (!own) throw noAccess();
+    const q = encodeURIComponent(`name='${qs(nm.sheet)}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`);
+    const f = await gx(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
     if (f.files?.length) SY.id = f.files[0].id;
-    else SY.id = (await gapi(SH, { method: 'POST', body: JSON.stringify({ properties: { title: SHEET_TITLE }, sheets: [{ properties: { title: '_data' } }, { properties: { title: 'Công thức' } }, { properties: { title: 'Nguyên vật liệu' } }] }) })).spreadsheetId;
+    else SY.id = (await gx(SH, { method: 'POST', body: JSON.stringify({ properties: { title: nm.sheet }, sheets: [{ properties: { title: '_data' } }, { properties: { title: 'Công thức' } }, { properties: { title: 'Nguyên vật liệu' } }] }) })).spreadsheetId;
   }
-  localStorage.setItem('rn-sheet-id', SY.id);
+  wsPersist({ sheetId: SY.id });
+  if (!own) return SY.id;
   const fid = await ensureFolder();
   if (!SY.placed) {
-    const info = await gapi(`${DRIVE}/${SY.id}?fields=name,parents`), par = info.parents || [], other = par.filter(x => x !== fid);
-    if (!par.includes(fid) || other.length || info.name !== SHEET_TITLE)
-      await gapi(`${DRIVE}/${SY.id}?fields=id${par.includes(fid) ? '' : '&addParents=' + fid}${other.length ? '&removeParents=' + other.join(',') : ''}`, { method: 'PATCH', body: JSON.stringify({ name: SHEET_TITLE }) });
+    const info = await gx(`${DRIVE}/${SY.id}?fields=name,parents`), par = info.parents || [], other = par.filter(x => x !== fid);
+    if (!par.includes(fid) || other.length || info.name !== nm.sheet)
+      await gx(`${DRIVE}/${SY.id}?fields=id${par.includes(fid) ? '' : '&addParents=' + fid}${other.length ? '&removeParents=' + other.join(',') : ''}`, { method: 'PATCH', body: JSON.stringify({ name: nm.sheet }) });
     SY.placed = true;
   }
   return SY.id;
@@ -1715,10 +1810,10 @@ const blobB64 = async b => (await fileToDataUrl(b)).split(',')[1];
 async function driveUpload(name, src, mime) {
   if (!CFG.GOOGLE_CLIENT_ID || !USER || !(SY.on || (gTok && Date.now() < gExp - 60000))) return null;
   try {
-    await getToken(false); const fid = await ensureFolder(); let type = mime, b64;
+    await getToken(false); const fid = await ensureFolder(); if (!fid || RO()) return null; let type = mime, b64;
     if (typeof src === 'string') { const m = src.match(/^data:([^;,]+);base64,(.*)$/); if (!m) return null; type = m[1]; b64 = m[2]; } else { type = src.type || mime || 'application/octet-stream'; b64 = await blobB64(src); }
     const bd = 'rnb' + uid(), body = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [fid] })}\r\n--${bd}\r\nContent-Type: ${type}\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n--${bd}--`;
-    const r = await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body });
+    const r = await gx('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body });
     return { id: r.id, link: r.webViewLink || '' };
   } catch (e) { return null; }
 }
@@ -1738,7 +1833,7 @@ async function fetchDriveImg(im) {
   return fileToDataUrl(await res.blob());
 }
 async function pullRemote() {
-  const v = await gapi(`${SH}${SY.id}/values/${encodeURIComponent('_data!A:A')}`);
+  const v = await gx(`${SH}${SY.id}/values/${encodeURIComponent('_data!A:A')}`);
   const txt = (v.values || []).map(r => r[0] || '').join(''); if (!txt.trim()) return null;
   try { return JSON.parse(txt); } catch (e) { throw new Error('Dữ liệu trên Google Sheet bị hỏng (tab _data). Không ghi đè để tránh mất công thức.'); }
 }
@@ -1747,8 +1842,8 @@ async function pushRemote() {
   const js = JSON.stringify(payload()), rows = []; for (let i = 0; i < js.length; i += CHUNK) rows.push([js.slice(i, i + CHUNK)]);
   const rc = [['Tên món', 'Phân loại', 'Số phiên bản', 'Giá cả mẻ (đ)', 'Giá 1 đơn vị (đ)', 'Đơn vị', 'Ảnh đại diện (link)', 'Nguồn công thức', 'Cập nhật']].concat(S.recipes.filter(r => !r.archived).map(r => { const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), cv = coverOf(r); return [r.name, r.category || '', r.versions.length, st && st.hasCost ? Math.round(st.cost) : '', st && st.hasCost && yq ? Math.round(st.cost / yq) : '', v?.yield?.unit || '', cv ? (cv.url || cv.link || '') : '', (v?.sources || []).map(x => x.url).join(' '), fmtDate(r.updatedAt)]; }));
   const mt = [['Nguyên vật liệu', 'Giá mua', 'Đơn vị mua', 'Giá chuẩn', 'Đơn vị chuẩn', 'Ước tính', 'Nguồn giá', 'Cập nhật']].concat(S.materials.map(m => [m.name, m.price ?? '', m.unit || '', m.ppb != null ? Math.round(m.ppb * 1000) / 1000 : '', m.base || '', m.est ? 'có' : '', m.src || '', fmtDate(m.updatedAt)]));
-  await gapi(`${SH}${SY.id}/values:batchClear`, { method: 'POST', body: JSON.stringify({ ranges: ['_data!A:A', 'Công thức!A:Z', 'Nguyên vật liệu!A:Z'] }) });
-  await gapi(`${SH}${SY.id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: [{ range: '_data!A1', values: rows }, { range: 'Công thức!A1', values: rc }, { range: 'Nguyên vật liệu!A1', values: mt }] }) });
+  await gx(`${SH}${SY.id}/values:batchClear`, { method: 'POST', body: JSON.stringify({ ranges: ['_data!A:A', 'Công thức!A:Z', 'Nguyên vật liệu!A:Z'] }) });
+  await gx(`${SH}${SY.id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: [{ range: '_data!A1', values: rows }, { range: 'Công thức!A1', values: rc }, { range: 'Nguyên vật liệu!A1', values: mt }] }) });
 }
 function mergeData(d) {
   S.meta.deleted = S.meta.deleted || {};
@@ -1764,8 +1859,8 @@ async function syncNow(interactive) {
     await getToken(interactive); await ensureSheet();
     uploadPendingImgs().catch(() => {});
     const rem = await pullRemote(); if (rem) mergeData(rem);
-    await store.set('db', S); await pushRemote();
-    SY.on = true; localStorage.setItem('rn-sync', '1'); SY.state = 'ok'; SY.last = Date.now(); SY.err = '';
+    await store.set(DBK(), S); if (!RO()) await pushRemote();
+    SY.on = true; SY.state = 'ok'; SY.last = Date.now(); SY.err = ''; wsPersist({ synced: true, last: SY.last });
     if ($('#main') && !UI.editing && !(UI.bar && UI.bar.busy)) { renderSide(); renderMain(); }
   } catch (e) {
     SY.err = e.message || String(e);
@@ -1847,9 +1942,8 @@ icoObs.observe(document.body, { childList: true, subtree: true, characterData: t
 
 /* ============ Khởi động ============ */
 async function startApp() {
-  try { const d = await store.get('db'); if (d) { S = Object.assign(S, d); S.recipes.forEach(r => (r.chat || []).forEach(m => { if (m.streaming) { m.streaming = false; if (!m.content) m.error = 'Bị gián đoạn, hãy hỏi lại.'; } })); } } catch (e) { UI.saveErr = true; }
+  wsLoad(); syLoad(); await wsMigrateData(); await wsLoadData();
   try { navigator.storage?.persist?.(); } catch (e) {}
-  migrate();
   await initFile(); const firstTime = CFG.GOOGLE_CLIENT_ID && !(SY.on && SY.id); if (firstTime) await sheetGate(); render(); agentMount(); setStatus(S.recipes.length ? '✓ Đã lưu trong máy này' : '');
   if (CFG.GOOGLE_CLIENT_ID && !firstTime) syncNow(false);
 }
