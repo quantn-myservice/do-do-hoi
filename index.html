@@ -421,6 +421,11 @@ body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="ed
 .pickl{display:flex;flex-direction:column;gap:2px;margin-top:10px;max-height:46vh;overflow:auto}.pickl .fr{min-height:42px}.pickl .fr .xs{flex:none}
 .dgh{min-width:36px;width:36px;padding:0;border:0;background:transparent;color:var(--mut);cursor:grab;touch-action:none;flex:none}.dgh:hover{background:var(--bg)}.dgh .i{width:16px;height:16px}
 tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 14px rgba(60,40,20,.14);position:relative;z-index:2}body.dgon .dragging,body.dgon .dragging *{cursor:grabbing!important;user-select:none}
+#dzOv{position:fixed;inset:8px;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--acc);border-radius:16px;background:rgba(250,246,240,.88);color:var(--acc);pointer-events:none}#dzOv.on{display:flex}#dzOv .i{width:34px;height:34px}
+.dz{border:2px dashed var(--line);border-radius:14px;padding:18px 12px;display:flex;flex-direction:column;gap:12px;align-items:center}.dz .dzb{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mut)}.dz .dzb .i{width:30px;height:30px}
+.iaprev img{max-width:100%;max-height:160px;border-radius:10px;margin-top:10px;display:block}
+.gal .th.add{display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);background:transparent;color:var(--mut);cursor:pointer;padding:0}.gal .th.add .i{width:22px;height:22px}.gal .th.add:hover{color:var(--acc);border-color:var(--acc)}
+.attlink{margin-top:8px}.attlink input{height:36px}
 @media (max-width:560px){.pick{gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
@@ -729,6 +734,7 @@ function editorHtml(r) {
     <div class="sp" style="min-width:160px"><label class="xs mut">Nhóm món</label>${catSelectHtml(r.category, 'data-f="category"')}</div>
     <div class="sp" style="min-width:160px"><label class="xs mut">Nhãn</label><input data-f="tags" value="${esc(r.tags.join(', '))}"></div></div>
     <div class="row" style="margin-top:10px"><div><label class="xs mut">Làm ra được</label><br><input style="width:90px" data-f="yq" value="${esc(d.yq)}" placeholder="số"></div><div><label class="xs mut">đơn vị</label><br><input style="width:140px" data-f="yu" list="units" value="${esc(d.yu)}" placeholder="cái, phần, g…"></div></div></div>
+  ${RO() ? '' : `<div class="card"><h3 style="margin-top:0">Ảnh</h3>${galleryHtml(r, true)}</div>`}
   <div class="card"><h3 style="margin-top:0">Nguyên liệu</h3><div class="tw"><table class="ed"><thead><tr><th>Tên</th><th>Số lượng</th><th>Đơn vị</th><th class="num">Chi phí</th><th>Ghi chú</th><th title="Chọn nguyên liệu làm gốc (100%) để xem % so với gốc, vd bột mì">Gốc</th><th class="num">% tổng</th><th></th></tr></thead>
     <tbody>${d.ings.map((i, n) => `<tr class="er" data-rk="${n}"><td class="c-name"><input data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="Tên nguyên liệu, vd: Bột mì" style="min-width:150px"></td><td class="c-qty"><input data-i="${n}" data-k="qty" value="${esc(i.qty)}" inputmode="decimal" placeholder="Số lượng" style="width:80px"></td><td class="c-unit"><input data-i="${n}" data-k="unit" list="units" value="${esc(i.unit)}" placeholder="Đơn vị" style="width:110px"></td><td class="c-cost num sm" data-cost="${n}" style="min-width:90px"></td><td class="c-note"><input data-i="${n}" data-k="note" value="${esc(i.note)}" placeholder="Ghi chú" style="min-width:120px"></td><td class="hm" style="text-align:center"><input type="radio" name="base" data-base="${i.id}" ${d.baseId === i.id ? 'checked' : ''}></td><td class="num mut hm" data-pct="${n}"></td><td class="c-del">${dgHandle('eding')}<button class="btn sm danger" data-act="delRow" data-id="${n}" title="Xoá dòng" aria-label="Xoá dòng">✕</button></td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="8" class="sm" id="edTotals"></td></tr></tfoot></table></div>
@@ -1445,7 +1451,7 @@ const attChips = (list, act) => list.map((a, n) => `<span class="tag" style="dis
 function drawAtt() { const e = $('#nAtt'); if (e) e.innerHTML = attChips(UI.att, 'rmAtt'); }
 function drawBarAtt() { const e = $('#barAtt'); if (e) e.innerHTML = attChips(UI.barAtt, 'rmBarAtt'); }
 const ATT_ACCEPT = 'image/*,application/pdf,.pdf,.txt,.md,.csv,.docx,text/plain';
-const attBtn = (f, sm = true) => `<label class="btn${sm ? ' sm' : ''}"><input type="file" data-f="${f}" accept="${ATT_ACCEPT}" multiple hidden>${icoSvg('clip')} Đính kèm</label>`;
+const attBtn = (f, sm = true) => `<label class="btn${sm ? ' sm' : ''}"><input type="file" data-f="${f}" accept="${ATT_ACCEPT}" multiple hidden>${icoSvg('clip')} Đính kèm</label><button class="btn${sm ? ' sm' : ''} ico" data-act="imgLinkAtt" data-t="${f === 'agimg' ? 'ag' : f === 'barimg' ? 'bar' : 'att'}" aria-label="Thêm ảnh từ link" title="Thêm ảnh từ link">${icoSvg('link')}</button>`;
 function userParts(text, atts) {
   const docs = atts.filter(a => a.kind === 'text').map(a => `\n\n--- Nội dung tệp ${a.name} ---\n${a.text}`).join('');
   const parts = [{ type: 'text', text: text + docs }];
@@ -1483,7 +1489,7 @@ async function addFiles(files, list = UI.att, draw = drawAtt) {
 const attTarget = el => el.id === 'nTxt' ? [UI.att, drawAtt] : el.dataset?.f === 'bartxt' ? [UI.barAtt, drawBarAtt] : el.id === 'agIn' ? [UI.ag.att, drawAgAtt] : null;
 document.addEventListener('paste', e => { const a = attTarget(e.target); const fs = [...(e.clipboardData?.files || [])]; if (a && fs.length) { e.preventDefault(); addFiles(fs, ...a); } });
 document.addEventListener('dragover', e => { if (attTarget(e.target)) e.preventDefault(); });
-document.addEventListener('drop', e => { const a = attTarget(e.target); if (a) { e.preventDefault(); addFiles([...e.dataTransfer.files], ...a); } });
+document.addEventListener('drop', e => { const a = attTarget(e.target); if (a && e.dataTransfer.files.length) { e.preventDefault(); addFiles([...e.dataTransfer.files], ...a); } });
 const growTa = el => { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, innerHeight * 0.55) + 'px'; };
 function openNewRecipe() {
   UI.att = [];
@@ -1592,6 +1598,8 @@ const ACT = {
   delImg: d => { const r = cur(); r.images = (r.images || []).filter(i => i.id !== d.id); if (r.coverId === d.id) r.coverId = null; r.updatedAt = Date.now(); save(); renderMain(); },
   coverImg: d => { const r = cur(); r.coverId = d.id; r.updatedAt = Date.now(); save(); renderMain(); },
   zoomImg: d => zoomImg(cur(), d.id),
+  imgAdd: d => openImgAdd(d && d.t),
+  imgLinkAtt: (d, b) => { const row = b.closest('.row'); if (!row) return; let l = row.nextElementSibling; if (l && l.classList.contains('attlink')) { l.remove(); return; } l = document.createElement('div'); l.className = 'row attlink'; l.innerHTML = '<input class="sp" inputmode="url" autocomplete="off" placeholder="Dán link hoặc thả ảnh vào đây"><button class="btn sm pri">Thêm</button>'; row.after(l); const i = l.querySelector('input'), go = async () => { const u = i.value.trim(); if (!u) return; i.value = ''; l.remove(); await imgIntake(d.t, [], [u]); }; l.querySelector('button').onclick = go; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; i.focus(); },
   settings: () => openSettings(),
   backup: openBackup,
   exportNow,
@@ -1637,7 +1645,7 @@ const ACT = {
   wsJoinSkip: () => { closeModal(); const r = JOIN_RES; JOIN_RES = null; r && r(false); },
   wsLeave: () => { if (confirm('Gỡ workspace này khỏi danh sách trên máy? Dữ liệu trên Drive vẫn còn.')) wsRemove(); },
   moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v, ro = RO();
-    const items = (view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button>` : '') + (view && !ro ? `<label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} ${AI_NAME} tìm ảnh</button>` : '') + (ro ? '' : `<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}`);
+    const items = (view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button>` : '') + (view && !ro ? `<button class="btn" data-act="mmDo" data-id="imgAdd">${icoSvg('image')} Thêm ảnh</button><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} ${AI_NAME} tìm ảnh</button>` : '') + (ro ? '' : `<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}`);
     if (items) modal(`<div class="mm">${items}</div>`); },
   mmDo: d => { closeModal(); ACT[d.id] && ACT[d.id]({}); },
   quick: d => sendAI(QUICK[+d.id][1]),
@@ -1805,6 +1813,90 @@ function resizeUrl(src, max, q) {
     img.onerror = () => rej(new Error('Không đọc được ảnh này')); img.src = src;
   });
 }
+/* ============ Thêm ảnh dùng chung: link, kéo thả, dán, chọn tệp / camera ============ */
+const IMG_URL = /^https?:\/\/\S+$/i, IMG_EXT = /\.(jpe?g|png|webp|gif|avif|bmp|heic)(\?|#|$)/i;
+function probeImg(url) {
+  return new Promise(res => { const i = new Image(), t = setTimeout(() => { i.src = ''; res(null); }, 10000);
+    i.referrerPolicy = 'no-referrer'; i.onload = () => { clearTimeout(t); res(i.naturalWidth ? { w: i.naturalWidth, h: i.naturalHeight } : null); }; i.onerror = () => { clearTimeout(t); res(null); }; i.src = url; });
+}
+async function fetchImgBlob(url) {
+  try { if (url.startsWith('data:')) { const b = await (await fetch(url)).blob(); return b.type.startsWith('image/') ? b : null; }
+    const r = await fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' }); if (!r.ok) return null; const b = await r.blob();
+    return b.type.startsWith('image/') && b.size <= 12 * 1024 * 1024 ? b : null; } catch (e) { return null; }
+}
+const blobFile = (b, n) => new File([b], n || 'anh.' + (String(b.type).split('/')[1] || 'jpg').replace('jpeg', 'jpg'), { type: b.type });
+async function addRecipeImageUrl(r, url) {
+  if (RO()) return toast(RO_MSG); url = String(url || '').trim();
+  if (!IMG_URL.test(url) && !url.startsWith('data:image/')) return toast('Link ảnh chưa đúng');
+  if ((r.images || []).some(i => i.url === url)) return toast('Ảnh này đã có');
+  if ((r.images || []).length >= MAX_IMG) return toast(`Mỗi công thức tối đa ${MAX_IMG} ảnh`);
+  const blob = await fetchImgBlob(url);
+  if (blob) return addRecipeImages(r, [blobFile(blob)]);
+  if (!(await probeImg(url))) return toast('Không tải được ảnh từ link này');
+  (r.images = r.images || []).push({ id: uid(), url, page: '', src: 'link', ts: Date.now() }); r.updatedAt = Date.now(); save();
+  if (cur() === r) renderMain(); toast('Đã thêm ảnh');
+}
+async function addAttUrl(url, list, draw) {
+  url = String(url || '').trim(); if (list.length >= 6) return toast('Tối đa 6 tệp mỗi lần');
+  const blob = await fetchImgBlob(url);
+  if (blob) return addFiles([blobFile(blob)], list, draw);
+  if (!IMG_URL.test(url) || !(await probeImg(url))) return toast('Không tải được ảnh từ link này');
+  list.push({ kind: 'image', name: 'anh.jpg', url }); draw();
+}
+function imgCtx(e) {
+  if ($('#imgAdd')) return UI.imgT || 'rec';
+  if ($('#nAtt')) return 'att';
+  const ag = $('#agent'); if (ag && ag.classList.contains('open') && (!e || ag.contains(e.target))) return 'ag';
+  if ($('#modal') && $('#modal').firstChild) return null;
+  if (UI.page === 'recipes' && cur()) return 'rec';
+  return null;
+}
+async function imgIntake(t, files, urls) {
+  files = files.filter(f => f.type.startsWith('image/')); if (!files.length && !urls.length) return;
+  if (t === 'rec') { const r = cur(); if (!r) return; if (RO()) return toast(RO_MSG); if (files.length) await addRecipeImages(r, files); for (const u of urls) await addRecipeImageUrl(r, u); }
+  else { const [list, draw] = t === 'ag' ? [UI.ag.att, drawAgAtt] : t === 'bar' ? [UI.barAtt, drawBarAtt] : [UI.att, drawAtt]; if (files.length) await addFiles(files, list, draw); for (const u of urls) await addAttUrl(u, list, draw); }
+}
+function dtImages(dt) {
+  const files = [...(dt.files || [])].filter(f => f.type.startsWith('image/')), urls = [];
+  const ul = (dt.getData('text/uri-list') || '').split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('#'));
+  if (ul.length) urls.push(...ul); else { const m = /<img[^>]+src=["']([^"']+)["']/i.exec(dt.getData('text/html') || ''); if (m) urls.push(m[1].replace(/&amp;/g, '&')); else { const tx = (dt.getData('text/plain') || '').trim(); if (IMG_URL.test(tx)) urls.push(tx); } }
+  return { files, urls: files.length ? [] : urls.filter(u => IMG_URL.test(u) || u.startsWith('data:image/')) };
+}
+const dzHas = dt => dt && [...(dt.types || [])].some(x => x === 'Files' || x === 'text/uri-list');
+let dzN = 0; const dzShow = on => { let o = $('#dzOv'); if (!o) { o = document.createElement('div'); o.id = 'dzOv'; o.innerHTML = `${icoSvg('image')}<b>Thả ảnh vào đây</b>`; document.body.appendChild(o); } o.classList.toggle('on', on); };
+document.addEventListener('dragenter', e => { if (!dzHas(e.dataTransfer) || !imgCtx(e)) return; dzN++; dzShow(true); });
+document.addEventListener('dragleave', () => { dzN = Math.max(0, dzN - 1); if (!dzN) dzShow(false); });
+document.addEventListener('dragover', e => { if (dzHas(e.dataTransfer)) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  dzN = 0; dzShow(false); if (!dzHas(e.dataTransfer)) return; const done = e.defaultPrevented; e.preventDefault(); if (done) return;
+  const t = imgCtx(e); if (!t) return; const { files, urls } = dtImages(e.dataTransfer); imgIntake(t, files, urls);
+});
+document.addEventListener('paste', e => {
+  if (e.defaultPrevented) return; const t = imgCtx(e); if (!t) return; const dt = e.clipboardData; if (!dt) return;
+  const files = [...(dt.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) { e.preventDefault(); imgIntake(t, files, []); return; }
+  const tx = (dt.getData('text/plain') || '').trim(), inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if (!inField && IMG_URL.test(tx) && IMG_EXT.test(tx)) { e.preventDefault(); imgIntake(t, [], [tx]); }
+});
+function openImgAdd(t) {
+  if (RO()) return toast(RO_MSG); UI.imgT = t || 'rec';
+  modal(`<h2>Thêm ảnh</h2><div id="imgAdd" class="dz"><div class="dzb">${icoSvg('image')}<b>Thả ảnh vào đây</b></div>
+    <div class="row" style="justify-content:center"><button class="btn" id="iaPick">${icoSvg('image')} Chọn ảnh</button>${matchMedia('(pointer:coarse)').matches ? `<button class="btn" id="iaCam">${icoSvg('camera')} Chụp ảnh</button>` : ''}</div></div>
+    <div class="row" style="margin-top:12px"><input id="iaUrl" class="sp" inputmode="url" autocomplete="off" placeholder="Dán link hoặc thả ảnh vào đây"><button class="btn pri" id="iaAdd" disabled>Thêm</button></div>
+    <div id="iaPrev" class="iaprev"></div>
+    <input type="file" id="iaFile" accept="image/*" multiple hidden><input type="file" id="iaFileC" accept="image/*" capture="environment" hidden>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="closeModal" data-bg="1">Đóng</button></div>`);
+  const u = $('#iaUrl'), add = $('#iaAdd'), prev = $('#iaPrev'); let tm, seq = 0;
+  const urls = () => u.value.split(/\s+/).map(x => x.trim()).filter(x => IMG_URL.test(x));
+  const done = () => { closeModal(); };
+  $('#iaPick').onclick = () => $('#iaFile').click(); const cam = $('#iaCam'); if (cam) cam.onclick = () => $('#iaFileC').click();
+  for (const id of ['#iaFile', '#iaFileC']) $(id).onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; done(); await imgIntake(t, fs, []); };
+  u.oninput = () => { clearTimeout(tm); const l = urls(); add.disabled = !l.length; prev.innerHTML = ''; if (!l.length) return; const my = ++seq;
+    tm = setTimeout(async () => { prev.innerHTML = '<span class="mut sm">…</span>'; const ok = await probeImg(l[0]); if (my !== seq) return; prev.innerHTML = ok ? `<img src="${esc(l[0])}" alt="" referrerpolicy="no-referrer">` : '<span class="sm" style="color:var(--bad)">Không tải được ảnh</span>'; }, 450); };
+  const go = async () => { const l = urls(); if (!l.length) return; done(); await imgIntake(t, [], l); };
+  add.onclick = go; u.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  if (matchMedia('(hover:hover)').matches) setTimeout(() => u.focus(), 30);
+}
 async function addRecipeImages(r, files) {
   if (RO()) return; let n = 0;
   for (const f of files) {
@@ -1839,12 +1931,12 @@ async function findImages(r) {
   delete UI.imgBusy[r.id]; if (cur() === r || (UI.page === 'recipes' && !UI.sel)) renderMain();
   return added;
 }
-function galleryHtml(r) {
-  const ims = r.images || [], cov = coverOf(r);
-  if (!ims.length) return '';
+function galleryHtml(r, always) {
+  const ims = r.images || [], cov = coverOf(r), tile = !RO() && ims.length < MAX_IMG ? `<button class="th add" data-act="imgAdd" data-t="rec" aria-label="Thêm ảnh" title="Thêm ảnh">${icoSvg('plus')}</button>` : '';
+  if (!ims.length && !(always && tile)) return '';
   return `<div class="gal">${ims.map(i => `<div class="th"><img src="${esc(i.thumb || imgSrc(i))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-act="zoomImg" data-id="${i.id}" onerror="this.style.visibility='hidden'">
       ${cov && cov.id === i.id ? '<span class="badge">Đại diện</span>' : ''}
-      <span class="tb">${cov && cov.id === i.id ? '' : `<button data-act="coverImg" data-id="${i.id}" title="Đặt làm ảnh đại diện" aria-label="Đặt làm ảnh đại diện">${icoSvg('star')}</button>`}<button data-act="delImg" data-id="${i.id}" title="Xoá ảnh" aria-label="Xoá ảnh">${icoSvg('x')}</button></span></div>`).join('')}</div>`;
+      <span class="tb">${cov && cov.id === i.id ? '' : `<button data-act="coverImg" data-id="${i.id}" title="Đặt làm ảnh đại diện" aria-label="Đặt làm ảnh đại diện">${icoSvg('star')}</button>`}<button data-act="delImg" data-id="${i.id}" title="Xoá ảnh" aria-label="Xoá ảnh">${icoSvg('x')}</button></span></div>`).join('')}${tile}</div>`;
 }
 function zoomImg(r, id) {
   const i = (r.images || []).find(x => x.id === id); if (!i) return;
