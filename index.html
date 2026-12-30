@@ -429,6 +429,7 @@ tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 
 .prov{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;line-height:1.5;color:var(--mut);background:var(--bg);border-radius:6px;padding:0 6px;vertical-align:middle;white-space:nowrap}.prov.src{background:transparent;padding:0;margin-left:4px;font-weight:400}.prov a{color:inherit;text-decoration:underline}.num .prov{margin:2px 0 0}
 .galbig .gal .th{width:312px;height:312px}.galbig .gal .th.add{width:104px;height:312px}.galbig .gal .th .tb button{width:34px;height:34px}.galbig .gal .th .tb button .i{width:18px;height:18px}.galbig .gal .th .badge{font-size:12px}
 @media (max-width:820px){.galbig .gal .th{width:228px;height:228px}.galbig .gal .th.add{height:228px}}
+.iaprev{display:flex;flex-wrap:wrap;gap:8px}.iaprev:empty{display:none}.stg{position:relative;width:96px;height:96px;border-radius:10px;overflow:hidden;background:#f3ede6}.stg img{width:100%;height:100%;max-height:none;margin:0;border-radius:0;object-fit:cover;display:block}.stg button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:8px;border:0;background:rgba(43,36,32,.65);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}.stg button .i{width:14px;height:14px}.stg.ld{display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);background:transparent}
 @media (max-width:560px){.pick{gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
@@ -1967,8 +1968,9 @@ function imgCtx(e) {
   if (UI.page === 'recipes' && cur()) return 'rec';
   return null;
 }
-async function imgIntake(t, files, urls) {
+async function imgIntake(t, files, urls, direct) {
   files = files.filter(f => f.type.startsWith('image/')); if (!files.length && !urls.length) return;
+  if (!direct && UI.imgStage && $('#imgAdd')) return UI.imgStage(files, urls);
   if (t === 'rec') { const r = cur(); if (!r) return; if (RO()) return toast(RO_MSG); if (files.length) await addRecipeImages(r, files); for (const u of urls) await addRecipeImageUrl(r, u); }
   else { const [list, draw] = t === 'ag' ? [UI.ag.att, drawAgAtt] : t === 'bar' ? [UI.barAtt, drawBarAtt] : [UI.att, drawAtt]; if (files.length) await addFiles(files, list, draw); for (const u of urls) await addAttUrl(u, list, draw); }
 }
@@ -1995,22 +1997,40 @@ document.addEventListener('paste', e => {
   if (!inField && IMG_URL.test(tx) && IMG_EXT.test(tx)) { e.preventDefault(); imgIntake(t, [], [tx]); }
 });
 function openImgAdd(t) {
-  if (RO()) return toast(RO_MSG); UI.imgT = t || 'rec';
+  if (RO()) return toast(RO_MSG); UI.imgT = t = t || 'rec';
   modal(`<h2>Thêm ảnh</h2><div id="imgAdd" class="dz"><div class="dzb">${icoSvg('image')}<b>Thả ảnh vào đây</b></div>
     <div class="row" style="justify-content:center"><button class="btn" id="iaPick">${icoSvg('image')} Chọn ảnh</button>${matchMedia('(pointer:coarse)').matches ? `<button class="btn" id="iaCam">${icoSvg('camera')} Chụp ảnh</button>` : ''}</div></div>
-    <div class="row" style="margin-top:12px"><input id="iaUrl" class="sp" inputmode="url" autocomplete="off" placeholder="Dán link hoặc thả ảnh vào đây"><button class="btn pri" id="iaAdd" disabled>Thêm</button></div>
+    <div class="row" style="margin-top:12px"><input id="iaUrl" class="sp" inputmode="url" autocomplete="off" placeholder="Dán link hoặc thả ảnh vào đây"></div>
     <div id="iaPrev" class="iaprev"></div>
     <input type="file" id="iaFile" accept="image/*" multiple hidden><input type="file" id="iaFileC" accept="image/*" capture="environment" hidden>
-    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="closeModal" data-bg="1">Đóng</button></div>`);
-  const u = $('#iaUrl'), add = $('#iaAdd'), prev = $('#iaPrev'); let tm, seq = 0;
-  const urls = () => u.value.split(/\s+/).map(x => x.trim()).filter(x => IMG_URL.test(x));
-  const done = () => { closeModal(); };
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="closeModal" data-bg="1">Huỷ</button><button class="btn pri" id="iaAdd" disabled>Thêm</button></div>`);
+  const u = $('#iaUrl'), add = $('#iaAdd'), prev = $('#iaPrev'); let tm, stage = [], busy = 0, err = '';
+  const room = () => t === 'rec' ? MAX_IMG - ((cur()?.images || []).length) : 6 - (t === 'ag' ? UI.ag.att : t === 'bar' ? UI.barAtt : UI.att).length;
+  const draw = () => {
+    prev.innerHTML = stage.map((x, n) => `<div class="stg"><img src="${esc(x.prev)}" alt="" referrerpolicy="no-referrer"><button data-stx="${n}" aria-label="Bỏ ảnh">${icoSvg('x')}</button></div>`).join('') + (busy ? '<div class="stg ld"><span class="mut sm">…</span></div>' : '') + (err ? `<div class="sm" style="color:var(--bad);width:100%">${esc(err)}</div>` : '');
+    add.disabled = !stage.length || !!busy; add.textContent = stage.length ? `Thêm (${stage.length})` : 'Thêm';
+  };
+  prev.onclick = e => { const b = e.target.closest('[data-stx]'); if (!b) return; const x = stage.splice(+b.dataset.stx, 1)[0]; if (x && x.obj) URL.revokeObjectURL(x.obj); draw(); };
+  const stageIn = async (files, urls) => {
+    err = ''; busy++; draw();
+    try {
+      for (const f of files) { if (stage.length >= room()) { err = 'Đã đủ số ảnh tối đa'; break; } if (!f.type.startsWith('image/')) continue; const obj = URL.createObjectURL(f); stage.push({ file: f, prev: obj, obj }); draw(); }
+      for (const url of urls) {
+        if (stage.length >= room()) { err = 'Đã đủ số ảnh tối đa'; break; } if (stage.some(x => x.url === url)) continue;
+        if (!(await probeImg(url))) { err = 'Không tải được ảnh từ link này'; continue; } stage.push({ url, prev: url }); draw();
+      }
+    } finally { busy--; draw(); }
+  };
+  UI.imgStage = stageIn;
   $('#iaPick').onclick = () => $('#iaFile').click(); const cam = $('#iaCam'); if (cam) cam.onclick = () => $('#iaFileC').click();
-  for (const id of ['#iaFile', '#iaFileC']) $(id).onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; done(); await imgIntake(t, fs, []); };
-  u.oninput = () => { clearTimeout(tm); const l = urls(); add.disabled = !l.length; prev.innerHTML = ''; if (!l.length) return; const my = ++seq;
-    tm = setTimeout(async () => { prev.innerHTML = '<span class="mut sm">…</span>'; const ok = await probeImg(l[0]); if (my !== seq) return; prev.innerHTML = ok ? `<img src="${esc(l[0])}" alt="" referrerpolicy="no-referrer">` : '<span class="sm" style="color:var(--bad)">Không tải được ảnh</span>'; }, 450); };
-  const go = async () => { const l = urls(); if (!l.length) return; done(); await imgIntake(t, [], l); };
-  add.onclick = go; u.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  for (const id of ['#iaFile', '#iaFileC']) $(id).onchange = e => { const fs = [...e.target.files]; e.target.value = ''; stageIn(fs, []); };
+  const fromInput = () => { const l = u.value.split(/\s+/).map(x => x.trim()).filter(x => IMG_URL.test(x)); if (!l.length) return; u.value = ''; stageIn([], l); };
+  u.oninput = () => { clearTimeout(tm); tm = setTimeout(fromInput, 350); };
+  u.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tm); fromInput(); } };
+  add.onclick = async () => {
+    const files = stage.filter(x => x.file).map(x => x.file), urls = stage.filter(x => x.url).map(x => x.url);
+    stage.forEach(x => x.obj && URL.revokeObjectURL(x.obj)); UI.imgStage = null; closeModal(); await imgIntake(t, files, urls, true);
+  };
   if (matchMedia('(hover:hover)').matches) setTimeout(() => u.focus(), 30);
 }
 async function addRecipeImages(r, files) {
