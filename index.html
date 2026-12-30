@@ -714,14 +714,15 @@ const subMap = (r, v) => { if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== 
 function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const over = subMap(r, v), st = stats(v.ings, UI.scale, v.baseId, over), st0 = over ? stats(v.ings, UI.scale, v.baseId) : st, yq = v.yield?.qty;
-  return `${galleryHtml(r)}
-    <div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}${provTag(v, 'yield')}</div>
+  const gal = galleryHtml(r, true);
+  return `<div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}${provTag(v, 'yield')}</div>
       ${table(st.rows, { showCost: st.hasCost || st0.hasCost, hasBase: !!v.baseId, orig: over ? st0.rows : null, prov: v.prov && v.prov.qty })}
       ${missingHtml(st)}
       <div class="row sm" style="margin-top:10px"><span>Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b></span></div>${costKpis(st, v, UI.scale)}</div>
     ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm${provTag(v, 'steps')}</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
     ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú${provTag(v, 'notes')}</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
-    ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú đã ghim</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}`;
+    ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú đã ghim</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}
+    ${gal ? `<div class="card"><h3 style="margin-top:0">Ảnh</h3>${gal}</div>` : ''}`;
 }
 function costKpis(st, v, scale = 1) {
   if (!st.hasCost) return '';
