@@ -420,7 +420,7 @@ body.ro [data-act="newRecipe"],body.ro [data-act="matAdd"],body.ro [data-act="ed
 #subPop{position:fixed;z-index:60;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 28px rgba(60,40,20,.18);padding:8px}#subPop input{flex:none}#subPop .pickl{margin:0;flex:1;min-height:0;max-height:none}#subPop .fr.hl{background:var(--bg)}
 .pickl{display:flex;flex-direction:column;gap:2px;margin-top:10px;max-height:46vh;overflow:auto}.pickl .fr{min-height:42px}.pickl .fr .xs{flex:none}
 .dgh{min-width:36px;width:36px;padding:0;border:0;background:transparent;color:var(--mut);cursor:grab;touch-action:none;flex:none}.dgh:hover{background:var(--bg)}.dgh .i{width:16px;height:16px}
-tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 14px rgba(60,40,20,.14);position:relative;z-index:2}body.dgon,body.dgon *{cursor:grabbing!important;user-select:none}
+tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 14px rgba(60,40,20,.14);position:relative;z-index:2}body.dgon .dragging,body.dgon .dragging *{cursor:grabbing!important;user-select:none}
 @media (max-width:560px){.pick{gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
@@ -444,15 +444,16 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
 const fmtDate = ts => ts ? new Date(ts).toLocaleString('vi-VN', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
 const fmtDay = ts => ts ? new Date(ts).toLocaleDateString('vi-VN', {day:'2-digit',month:'2-digit',year:'numeric'}) : '';
+const fmtIn = n => (n == null || isNaN(n)) ? '' : String(Math.round(n * 10000) / 10000).replace('.', ',');
 const fmtQty = n => (n == null || isNaN(n)) ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
 const fmtMoney = n => Math.round(n).toLocaleString('vi-VN') + ' đ';
 function parseQty(s) {
   if (typeof s === 'number') return isFinite(s) ? s : null;
   s = String(s ?? '').trim().replace(',', '.');
   if (!s) return null;
-  let m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/); if (m) return +m[1] + +m[2] / +m[3];
-  m = s.match(/^(\d+)\/(\d+)$/); if (m) return +m[1] / +m[2];
-  const n = Number(s); return isFinite(n) ? n : null;
+  let m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/); if (m) return +m[3] ? +m[1] + +m[2] / +m[3] : null;
+  m = s.match(/^(\d+)\/(\d+)$/); if (m) return +m[2] ? +m[1] / +m[2] : null;
+  const n = Number(s); return isFinite(n) && n >= 0 ? n : null;
 }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2800); }
 
@@ -590,8 +591,8 @@ function newRecipeObj(name) { return { id: uid(), name: name || 'Công thức m�
 function blankDraft() { return { fromId: null, sources: [], yq: '', yu: '', ings: [blankIng(), blankIng(), blankIng()], steps: '', notes: '', changeNote: '', baseId: null }; }
 function blankIng() { return { id: uid(), name: '', qty: '', unit: 'g', price: '', note: '' }; }
 function draftFrom(v) {
-  return { fromId: v.id, sources: v.sources || [], yq: fmtQty(v.yield?.qty), yu: v.yield?.unit || '', steps: v.steps || '', notes: v.notes || '', changeNote: '', baseId: v.baseId || null,
-    ings: v.ings.map(i => ({ id: i.id || uid(), name: i.name, qty: fmtQty(parseQty(i.qty)), unit: i.unit || '', price: fmtQty(parseQty(i.price)), note: i.note || '' })).concat([blankIng()]) };
+  return { fromId: v.id, sources: v.sources || [], yq: fmtIn(parseQty(v.yield?.qty)), yu: v.yield?.unit || '', steps: v.steps || '', notes: v.notes || '', changeNote: '', baseId: v.baseId || null,
+    ings: v.ings.map(i => ({ id: i.id || uid(), name: i.name, qty: fmtIn(parseQty(i.qty)), unit: i.unit || '', price: fmtIn(parseQty(i.price)), note: i.note || '' })).concat([blankIng()]) };
 }
 function draftToVersion(r, d) {
   return { id: uid(), no: Math.max(0, ...r.versions.map(x => x.no)) + 1, createdAt: Date.now(), archived: false,
@@ -617,7 +618,7 @@ function commitDraft() {
   UI.viewVer = v.id; UI.editing = false; UI.tab = 'view'; save(); render(); toast(`Đã lưu phiên bản v${v.no}`); ensureMaterials(r, v).catch(() => {});
 }
 function selectRecipe(id) {
-  UI.sub = null; UI.sel = id; UI.page = 'recipes'; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; const r = cur(); UI.tab = 'view'; UI.viewVer = null; UI.editing = false; UI.scale = 1; UI.cmpA = UI.cmpB = null; UI.drawer = false; render();
+  subClose(); UI.sub = null; UI.sel = id; UI.page = 'recipes'; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; const r = cur(); UI.tab = 'view'; UI.viewVer = null; UI.editing = false; UI.scale = 1; UI.cmpA = UI.cmpB = null; UI.drawer = false; render();
   if (r && r.versions.length && !(r.images || []).length && !r.imgTried && ST.apiKey && ST.web !== false && !RO()) { r.imgTried = true; save(); findImages(r); }
 }
 
@@ -721,7 +722,7 @@ function costKpis(st, v, scale = 1) {
     <div class="kpi"><div class="xs mut">Giá 1 ${esc(un)} thành phẩm</div><b>${per != null ? fmtMoney(per) : '-'}</b></div></div>`;
 }
 function editorHtml(r) {
-  const d = r.draft; if (!d) { r.draft = blankDraft(); return editorHtml(r); }
+  const d = r.draft; if (!d) { const v0 = viewedV(r); r.draft = v0 ? draftFrom(v0) : blankDraft(); return editorHtml(r); }
   const prev = d.fromId ? verById(r, d.fromId) : null;
   return `<div class="card"><h3 style="margin-top:0">${prev ? `Sửa từ v${prev.no}` : 'Công thức mới'}</h3>
     <div class="row"><div class="sp" style="min-width:200px"><label class="xs mut">Tên công thức</label><input data-f="name" value="${esc(r.name)}"></div>
@@ -1533,13 +1534,13 @@ function addSample() {
 const ACT = {
   sel: d => selectRecipe(d.id),
   drawer: () => { UI.drawer = !UI.drawer; $('#app').classList.toggle('drawer', UI.drawer); },
-  back: () => { UI.sub = null; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = 'recipes'; UI.sel = null; render(); },
+  back: () => { UI.editing = false; subClose(); UI.sub = null; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = 'recipes'; UI.sel = null; render(); },
   hideBk: () => { UI.hideBk = true; renderMain(); },
   install: doInstall,
   account: openAccount,
   gconnect: () => syncNow(true),
   filter: d => { UI.filter = d.id; renderMain(); },
-  dnOpen: async () => { if (!(await catLeave())) return; dnSet({ lvl: 2 }); UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = 'recipes'; UI.sel = null; render(); },
+  dnOpen: async () => { if (!(await catLeave())) return; UI.editing = false; dnSet({ lvl: 2 }); UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = 'recipes'; UI.sel = null; render(); },
   flyCat: async d => { if (!(await catLeave())) return; dnSet({ lvl: 3, key: d.id }); UI.cat = d.id === '@all' ? '' : d.id; VW.grp = 'rec'; vwSave(); UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = 'recipes'; UI.sel = null; render(); },
   flyRec: d => { UI.drawer = false; selectRecipe(d.id); },
   dnBack: () => { dnSet(UI.dn && UI.dn.lvl === 3 ? { lvl: 2 } : null); renderSide(); },
@@ -1564,7 +1565,7 @@ const ACT = {
   catNewGo: d => { const n = ($('#catNewName')?.value || '').trim(); if (!n) return toast('Nhập tên nhóm'); const name = catEnsure(n), r = cur(); if (d.edit && r) { r.category = name; r.updatedAt = Date.now(); } closeModal(); save(); renderMain(); renderSide(); },
   catNewCancel: () => { closeModal(); renderMain(); },
   newRecipe: openNewRecipe,
-  page: async d => { if (!(await catLeave())) return; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = d.id; if (d.id === 'recipes') UI.sel = null; UI.drawer = false; render(); },
+  page: async d => { if (!(await catLeave())) return; UI.editing = false; subClose(); UI.bar = null; UI.barTxt = ''; UI.barAtt = []; UI.page = d.id; if (d.id === 'recipes') UI.sel = null; UI.drawer = false; render(); },
   matAdd: () => openMat(null),
   matEdit: d => openMat(d.id),
   addMat: d => { UI.barTxt = (d.name || '') + ' giá '; openBar('mat'); const t = $('[data-f=bartxt]'); if (t) t.setSelectionRange(t.value.length, t.value.length); },
@@ -1600,7 +1601,7 @@ const ACT = {
   fav: () => { const r = cur(); r.fav = !r.fav; r.updatedAt = Date.now(); save(); render(); },
   archiveRecipe: () => { const r = cur(); r.archived = !r.archived; save(); toast(r.archived ? 'Đã chuyển vào Lưu trữ' : 'Đã khôi phục'); if (r.archived) { UI.sel = null; UI.mobile = false; } render(); },
   delRecipe: async () => { const r = cur(); if (await confirmBox('Xoá hẳn công thức?', `Xoá <b>${esc(r.name)}</b> cùng toàn bộ ${r.versions.length} phiên bản. <b>Không thể hoàn tác.</b>`, 'Xoá hẳn', true)) { (S.meta.deleted = S.meta.deleted || {})[r.id] = Date.now(); S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; save(); render(); } },
-  edit: () => { UI.sub = null; const r = cur(), v = viewedV(r); if (!r.draft) r.draft = v ? draftFrom(v) : blankDraft(); UI.editing = true; save(); renderMain(); },
+  edit: () => { UI.sub = null; const r = cur(), v = viewedV(r); if (!r.draft || (v && r.draft.fromId !== v.id)) r.draft = v ? draftFrom(v) : blankDraft(); UI.editing = true; UI.tab = 'view'; save(); renderMain(); },
   editFrom: d => { UI.sub = null; const r = cur(), v = verById(r, d.id); r.draft = draftFrom(v); UI.editing = true; UI.tab = 'view'; save(); renderMain(); },
   cancelEdit: async () => { const r = cur(); if (!(await confirmBox('Bỏ chỉnh sửa?', 'Các thay đổi chưa lưu sẽ mất.', 'Bỏ chỉnh sửa', true))) return; r.draft = null; UI.editing = false; if (!r.versions.length) { S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; } save(); render(); },
   commit: commitDraft,
@@ -1656,7 +1657,7 @@ document.addEventListener('input', e => {
   if (t.dataset.f === 'bartxt') { UI.barTxt = t.value; return; }
   if (t.dataset.f === 'matsearch') { UI.mq = t.value; $('#matBody').innerHTML = matRowsHtml(); return; }
   if (t.dataset.f === 'search') { UI.q = t.value; const l = $('#rlist'); if (l) l.innerHTML = recipeCards(); return; }
-  if (t.dataset.f === 'scale') { let n = parseQty(t.value); const yq = +t.dataset.yq; if (n && n > 0) { UI.scale = yq ? n / yq : n; clearTimeout(ACT._st); ACT._st = setTimeout(() => { renderMain(); const s = $('[data-f="scale"]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 600); } return; }
+  if (t.dataset.f === 'scale') { let n = parseQty(t.value); const yq = +t.dataset.yq; if (n && n > 0) { UI.scale = yq ? n / yq : n; clearTimeout(ACT._st); ACT._st = setTimeout(() => { renderMain(); const s = $('[data-f="scale"]'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 600); } return; }
   if (!r) return;
   if (t.dataset.f === 'category' && t.value === '__new') { t.value = r.category || ''; catNewOpen(true); return; }
   if (t.dataset.f && ['name', 'category', 'tags'].includes(t.dataset.f)) { if (t.dataset.f === 'tags') r.tags = t.value.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean); else r[t.dataset.f] = t.value; r.updatedAt = Date.now(); renderSide(); save(); return; }
@@ -2145,13 +2146,13 @@ const DGH = {
 };
 const dgKeys = box => [...box.children].filter(c => c.dataset.rk != null).map(c => c.dataset.rk);
 document.addEventListener('pointerdown', e => {
-  const h = e.target.closest && e.target.closest('[data-dg]'); if (!h || DG || (e.pointerType === 'mouse' && e.button)) return;
+  const h = e.target.closest && e.target.closest('[data-dg]'); if (!h || (e.pointerType === 'mouse' && e.button)) return; if (DG) dgEnd({ type: 'pointercancel' });
   const row = h.closest('[data-rk]'); if (!row) return; e.preventDefault();
   DG = { h, row, box: row.parentElement, grp: h.dataset.dg, from: dgKeys(row.parentElement).join('|') };
   row.classList.add('dragging'); document.body.classList.add('dgon'); try { h.setPointerCapture(e.pointerId); } catch (x) {}
 });
 document.addEventListener('pointermove', e => {
-  if (!DG) return; const { row, box } = DG, y = e.clientY;
+  if (!DG) return; if (e.pointerType === 'mouse' && e.buttons === 0) return dgEnd({ type: 'pointerup' }); const { row, box } = DG, y = e.clientY;
   const sibs = [...box.children].filter(c => c.dataset.rk != null && c !== row);
   const t = sibs.find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
   if (t ? row.nextElementSibling !== t : row.nextElementSibling && row.nextElementSibling.dataset.rk != null) box.insertBefore(row, t || sibs[sibs.length - 1].nextSibling);
@@ -2161,7 +2162,7 @@ const dgEnd = e => {
   if (!DG) return; const { row, box, grp, from } = DG; DG = null; row.classList.remove('dragging'); document.body.classList.remove('dgon');
   const keys = dgKeys(box); if (e.type !== 'pointercancel' && keys.join('|') !== from && DGH[grp]) DGH[grp](keys); else if (keys.join('|') !== from) renderMain();
 };
-document.addEventListener('pointerup', dgEnd); document.addEventListener('pointercancel', dgEnd);
+document.addEventListener('pointerup', dgEnd); document.addEventListener('pointercancel', dgEnd); window.addEventListener('blur', () => dgEnd({ type: 'pointercancel' }));
 const RO_BLOCK = new Set(['catNew', 'catEdit', 'catSave', 'catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
