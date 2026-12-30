@@ -1422,11 +1422,15 @@ function addMatFor(name, unit) {
 
 /* ============ Công thức mới: AI đọc chữ / ảnh / PDF ============ */
 const EXTRACT_PROMPT = `Bạn là bộ XỬ LÝ DỮ LIỆU của ${AI_NAME}. Người dùng đưa công thức dưới dạng bất kỳ: chữ gõ lộn xộn hay viết tắt, ảnh chụp (sách, giấy viết tay, màn hình), PDF hoặc tệp. Nhiệm vụ DUY NHẤT: bóc tách đúng những gì CÓ TRONG NGUỒN thành JSON. TUYỆT ĐỐI không bịa, không bổ sung, không suy đoán, không tra cứu. CHỈ trả JSON, không giải thích.
-Mẫu: {"recipes":[{"name":"tên sản phẩm","category":"nhóm món hoặc rỗng","yield":{"qty":số hoặc null,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"g|ml|quả|muỗng canh…","note":""}],"steps":["bước 1","bước 2"],"notes":"","missing":["steps","notes","yield","category","ingredients","ingredient_qty:<tên nguyên liệu>"]}]}
+Mẫu: {"recipes":[{"name":"tên sản phẩm","category":"nhóm món hoặc rỗng","yield":{"qty":số hoặc null,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"g|ml|quả|muỗng canh…","note":""}],"steps":["bước 1","bước 2"],"notes":"","extra":["đoạn thông tin liên quan chưa xếp vào trường nào"],"dropped":["đoạn hoàn toàn không liên quan đã bỏ"],"missing":["steps","notes","yield","category","ingredients","ingredient_qty:<tên nguyên liệu>"]}]}
 Quy tắc:
 - Nguyên liệu: giữ đúng số lượng và đơn vị đã ghi (đổi phân số thành số thập phân; 1 lạng = 100 g; chén, muỗng giữ nguyên). Không ghi số lượng thì qty = null, KHÔNG tự đặt. Tên viết gọn, thống nhất (vd "trứng gà", "bột mì số 11"). Sửa lỗi chính tả rõ ràng.
 - steps: CHÉP NGUYÊN VĂN từng bước người dùng viết. Chỉ được: tách bước theo dòng / số thứ tự, bỏ số thứ tự đầu dòng, sửa lỗi chính tả hiển nhiên, thống nhất thuật ngữ rõ ràng. KHÔNG diễn đạt lại, rút gọn, thêm hay bớt ý, đổi thứ tự, thêm nhiệt độ / thời gian mà họ không viết. Nguồn không có bước nào thì steps = [].
 - notes: mọi lưu ý, mẹo, cách bảo quản người dùng viết, chép NGUYÊN VĂN (nhiều ý nối bằng xuống dòng), không rút gọn. Không có thì "".
+- KHÔNG BỚT thông tin liên quan: mọi chi tiết thuộc công thức dù không khớp trường chuẩn (mẹo, bảo quản, nguồn gốc, biến thể, so sánh, câu chuyện, thông số lò / khuôn, thời gian nghỉ, giá, thương hiệu nguyên liệu, kích cỡ khuôn, ghi chú lẻ…) đều phải giữ NGUYÊN VĂN: chi tiết của một nguyên liệu vào note của dòng đó; chi tiết của một bước giữ trong chính bước đó; còn lại vào notes (có thể chia mục bằng xuống dòng). Không tóm tắt, không rút gọn làm mất chi tiết. Đoạn nào chưa xếp được vào đâu thì cho vào "extra" (mảng đoạn nguyên văn).
+- Chỉ bỏ phần HOÀN TOÀN KHÔNG LIÊN QUAN tới công thức (quảng cáo, menu trang web, bình luận, lời chào, số điện thoại / liên hệ không liên quan…) và liệt kê ngắn vào "dropped". Nghi ngờ thì GIỮ (vào extra).
+- Nguồn có nhiều phần (nhiều công thức, phần vỏ / nhân / trang trí, thành phần phụ): giữ đủ và tách đúng. Công thức độc lập thì thành phần tử riêng; phần phụ của cùng một món thì giữ trong cùng công thức, ghi tiêu đề phần ở đầu nhóm: tên nguyên liệu dạng "Nhân: bơ", và bước dạng "Phần nhân: …".
+- Ảnh / PDF: đọc đủ chữ in, chữ viết tay, ghi chú bên lề, chú thích. Chữ không đọc rõ thì ghi "[không đọc rõ]" đúng vị trí, không bỏ qua.
 - category và yield: chỉ điền khi nguồn nói rõ; không thì để rỗng / null.
 - missing: liệt kê mọi trường KHÔNG có trong nguồn theo đúng mẫu. Nếu nguồn chỉ có tên món (kèm mô tả): ingredients, steps, notes, yield, category đều thiếu, ingredients = [].
 - Nhiều công thức khác nhau thì tách thành nhiều phần tử. Ảnh / PDF không đọc được thì trả {"recipes":[]}.`;
@@ -1479,18 +1483,53 @@ async function searchMissing(o, text, web) {
   applyFound(o, f, web ? res.cites : [], web); return true;
 }
 /* Hai kỹ năng: (1) XỬ LÝ DỮ LIỆU - chép đúng nguồn người dùng đưa, (2) TÌM KIẾM DỮ LIỆU - chỉ điền phần còn thiếu */
+const joinTxt = (a, b) => [a, b].map(x => String(x || '').trim()).filter(Boolean).join('\n');
+/* nguồn dài: cắt theo đoạn / theo ảnh rồi ghép lại, không bỏ phần đuôi */
+function splitSource(text, atts) {
+  const MAXC = 9000, chunks = [], t = String(text || '');
+  const docs = atts.filter(a => a.kind === 'text'), other = atts.filter(a => a.kind !== 'text');
+  const full = t + docs.map(a => `\n\n--- Nội dung tệp ${a.name} ---\n${a.text}`).join('');
+  if (full.length <= MAXC && other.length <= 3) return [{ text: t, atts }];
+  const paras = full.split(/\n\s*\n|\n(?=\s*(?:\d+[.)]|[-•*]))/); let cur = '';
+  const flush = () => { if (cur.trim()) chunks.push(cur); cur = ''; };
+  paras.forEach(p => { while (p.length > MAXC) { flush(); chunks.push(p.slice(0, MAXC)); p = p.slice(MAXC); } if ((cur + '\n\n' + p).length > MAXC) flush(); cur = cur ? cur + '\n\n' + p : p; }); flush();
+  const out = chunks.map(c => ({ text: c, atts: [] }));
+  for (let i = 0; i < other.length; i += 3) out.push({ text: out.length ? 'Đây là các trang tiếp theo của cùng nguồn.' : '', atts: other.slice(i, i + 3) });
+  if (out.length > 1) out[0].text = joinTxt('(Phần đầu của một nguồn dài, sẽ có các phần sau.)', out[0].text);
+  return out.length ? out : [{ text: t, atts }];
+}
+function mergeRecipeParts(list) {
+  const out = [];
+  list.forEach(o => { const k = norm(o.name || ''), t = out.find(x => k && norm(x.name || '') === k);
+    if (!t) return out.push(o);
+    t.ingredients = [...(t.ingredients || []), ...(o.ingredients || [])];
+    t.steps = [...(Array.isArray(t.steps) ? t.steps : []), ...(Array.isArray(o.steps) ? o.steps : [])];
+    t.notes = joinTxt(t.notes, o.notes); t.extra = [...(t.extra || []), ...(o.extra || [])]; t.dropped = [...(t.dropped || []), ...(o.dropped || [])];
+    if (!t.category) t.category = o.category; if (!(parseQty(t.yield?.qty) > 0)) t.yield = o.yield; });
+  return out;
+}
+/* Hai kỹ năng: (1) XỬ LÝ DỮ LIỆU - chép đúng, đủ nguồn người dùng đưa, (2) TÌM KIẾM DỮ LIỆU - chỉ điền phần còn thiếu */
 async function buildFromSource(text, atts, web, say = () => {}) {
   say('Đang xử lý…');
-  const { parts, extra } = userParts(text || 'Hãy đọc công thức trong ảnh / file đính kèm.', atts);
-  const first = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: parts }], extra);
-  let list = extractRecipes(first.text);
-  if (!list.length && first.text.trim()) { /* trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
-    say('Đang sắp xếp lại…');
-    const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + first.text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên chữ và số liệu). Chỉ trả JSON.' }]);
-    list = extractRecipes(fix.text);
+  const parts0 = splitSource(text, atts); let list = [];
+  for (let n = 0; n < parts0.length; n++) {
+    if (parts0.length > 1) say(`Đang xử lý… (${n + 1}/${parts0.length})`);
+    const { parts, extra } = userParts(parts0[n].text || 'Hãy đọc công thức trong ảnh / file đính kèm.', parts0[n].atts);
+    const first = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: parts }], extra);
+    let l = extractRecipes(first.text);
+    if (!l.length && first.text.trim()) { /* trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
+      say('Đang sắp xếp lại…');
+      const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + first.text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên chữ và số liệu). Chỉ trả JSON.' }]);
+      l = extractRecipes(fix.text);
+    }
+    list = list.concat(l);
   }
+  list = mergeRecipeParts(list);
   if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
   for (const o of list) {
+    const ex = (Array.isArray(o.extra) ? o.extra : [o.extra]).map(x => String(x || '').trim()).filter(Boolean);
+    if (ex.length) o.notes = joinTxt(o.notes, ex.join('\n'));
+    if (o.dropped && o.dropped.length) console.info('[Recipebook] đã bỏ (không liên quan):', o.dropped);
     o.prov = {}; o.filled = []; o.missing = computeMissing(o); const whole = o.missing.includes('ingredients');
     if (o.missing.length) { say('Đang tìm phần còn thiếu…'); try { await searchMissing(o, text, web); } catch (e) { if (whole) throw e; } }
     if (!o.ingredients.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
@@ -1811,7 +1850,7 @@ function barOutHtml() {
 const EDIT_PROMPT = `Bạn là trợ lý sửa công thức nấu ăn / làm bánh. Nhận (1) công thức hiện tại dạng JSON, (2) yêu cầu của người dùng bằng chữ và/hoặc ảnh. CHỈ trả về JSON, không giải thích thêm.
 Nếu yêu cầu là SỬA công thức: {"intent":"edit","changeNote":"tóm tắt ngắn điều đã đổi","reply":"một câu xác nhận","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":""} - trả về TOÀN BỘ công thức sau khi sửa (cả phần không đổi).
 Nếu yêu cầu là CÂU HỎI hoặc nhờ nhận xét: {"intent":"answer","reply":"câu trả lời tiếng Việt, gọn, có số liệu cụ thể"}.
-Quy tắc: chỉ đổi đúng phần được yêu cầu, giữ nguyên mọi thứ còn lại CHỮ NGHĨA ĐEN (tên, thứ tự, đơn vị, từng bước, ghi chú): phần không được nhắc tới phải chép lại y nguyên từng chữ, không diễn đạt lại, không rút gọn. Ví dụ "giảm đường còn 60g" → qty của đường = 60; "thêm 1g bột nở" → thêm một dòng mới; "bỏ muối" → xoá dòng; "nhân đôi" → nhân mọi số lượng; "nướng 160 độ 25 phút" → sửa đúng bước nướng. Không tự bịa con số người dùng không nói; thiếu thông tin quan trọng thì trả intent "answer" và hỏi lại ngắn gọn. Nếu có ảnh thì đọc nội dung ảnh như một phần yêu cầu.`;
+Quy tắc: chỉ đổi đúng phần được yêu cầu, giữ nguyên mọi thứ còn lại CHỮ NGHĨA ĐEN (tên, thứ tự, đơn vị, từng bước, ghi chú): phần không được nhắc tới phải chép lại y nguyên từng chữ, không diễn đạt lại, không rút gọn. Thông tin liên quan người dùng đưa mà không khớp trường nào (mẹo, bảo quản, biến thể, thông số lò / khuôn…) thì ghi nguyên văn vào notes hoặc note dòng / bước tương ứng, không được bỏ; chỉ bỏ phần hoàn toàn không liên quan (quảng cáo, lời chào). Ví dụ "giảm đường còn 60g" → qty của đường = 60; "thêm 1g bột nở" → thêm một dòng mới; "bỏ muối" → xoá dòng; "nhân đôi" → nhân mọi số lượng; "nướng 160 độ 25 phút" → sửa đúng bước nướng. Không tự bịa con số người dùng không nói; thiếu thông tin quan trọng thì trả intent "answer" và hỏi lại ngắn gọn. Nếu có ảnh thì đọc nội dung ảnh như một phần yêu cầu.`;
 const MAT_PROMPT = () => `Bạn cập nhật bảng giá nguyên vật liệu cho người làm bếp. Nhận chữ gõ và/hoặc ảnh (hoá đơn, bảng giá, tin nhắn). CHỈ trả JSON: {"materials":[{"name":"tên gọn","price":số tiền VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":số gam của 1 đơn vị đếm (quả, gói…) hoặc null,"dens":số gam của 1 ml nếu bán theo lít hoặc null,"pieceUnit":"củ|quả|… nếu bán theo kg mà công thức dùng theo cái, hoặc null","pieceG":số gam của 1 pieceUnit hoặc null,"note":"","source":"link trang có giá nếu bạn tìm trên web, không thì rỗng","sourceTitle":"","estimated":true nếu giá do bạn tìm trên mạng hoặc ước lượng, false nếu do người dùng nói hoặc có trên hoá đơn}],"reply":"một câu tóm tắt"}. Nếu người dùng chỉ nêu tên mà chưa nói giá, hãy tìm giá bán lẻ phổ biến tại Việt Nam bằng kết quả tìm kiếm web, ghi source thật và đặt estimated=true. price luôn là VND cho 1 "unit": "180k" = 180000, "3tr" = 3000000, "3.800" = 3800. Hoá đơn ghi nhiều (vd 5kg x 100.000đ) thì quy về giá 1 kg. Tên nguyên liệu đã có trong danh sách thì dùng đúng tên đó: ${S.materials.map(m => m.name).join('; ') || '(chưa có)'}. Không bịa giá; dòng nào không rõ giá thì bỏ qua.`;
 function recipeJSON(r, v) {
   return JSON.stringify({ name: r.name, yield: v.yield, ingredients: v.ings.map(i => ({ name: i.name, qty: parseQty(i.qty), unit: i.unit, note: i.note || '' })), steps: (v.steps || '').split('\n').filter(x => x.trim()), notes: v.notes || '' });
@@ -2075,7 +2114,7 @@ CHỈ trả về MỘT đối tượng JSON, không viết gì ngoài JSON: {"re
 "actions" là danh sách thao tác (có thể rỗng). Các loại:
 1. {"type":"read","recipeId":"id"}: đọc đầy đủ một công thức khác trong danh sách (hệ thống tự đưa dữ liệu lại cho bạn, không cần người dùng xác nhận).
 2. {"type":"edit_recipe","recipeId":"id","changeNote":"tóm tắt thay đổi","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":"","sources":[{"title":"","url":""}]}: sửa công thức. Gửi TOÀN BỘ công thức sau khi sửa (cả phần không đổi).
-3. {"type":"create_recipe","name":"","category":"","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":"","provided":["steps","notes","yield"],"sources":[{"title":"","url":""}]}: thêm công thức mới. Nếu người dùng đã đưa cách làm / ghi chú / sản lượng thì CHÉP NGUYÊN VĂN, không diễn đạt lại, và đưa tên trường đó vào "provided". Trường nào do bạn tìm hoặc tự soạn thì KHÔNG đưa vào "provided".
+3. {"type":"create_recipe","name":"","category":"","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":"","provided":["steps","notes","yield"],"sources":[{"title":"","url":""}]}: thêm công thức mới. Nếu người dùng đã đưa cách làm / ghi chú / sản lượng thì CHÉP NGUYÊN VĂN, không diễn đạt lại, và đưa tên trường đó vào "provided". Trường nào do bạn tìm hoặc tự soạn thì KHÔNG đưa vào "provided". Khi người dùng đưa dữ liệu: giữ ĐẦY ĐỦ mọi thông tin liên quan (mẹo, bảo quản, biến thể, thông số lò / khuôn, giá, thương hiệu, phần phụ…), đưa vào notes / note nguyên liệu / chính bước đó, không tóm tắt làm mất chi tiết; chỉ bỏ phần hoàn toàn không liên quan (quảng cáo, menu, lời chào).
 4. {"type":"update_materials","materials":[{"name":"","price":số VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":null,"dens":null,"note":"","source":"link nếu có","estimated":true}]}: thêm hoặc đổi giá nguyên vật liệu. Dùng đúng tên đã có trong bảng khi sửa.
 5. {"type":"add_images","recipeId":"id","images":[{"url":"link trực tiếp tới ảnh","page":"link trang chứa ảnh"}]}: thêm ảnh sản phẩm tìm được trên web.
 Quy tắc:
