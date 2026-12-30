@@ -427,6 +427,8 @@ tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 
 .gal .th.add{display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);background:transparent;color:var(--mut);cursor:pointer;padding:0}.gal .th.add .i{width:22px;height:22px}.gal .th.add:hover{color:var(--acc);border-color:var(--acc)}
 .attlink{margin-top:8px}.attlink input{height:36px}
 .prov{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;line-height:1.5;color:var(--mut);background:var(--bg);border-radius:6px;padding:0 6px;vertical-align:middle;white-space:nowrap}.prov.src{background:transparent;padding:0;margin-left:4px;font-weight:400}.prov a{color:inherit;text-decoration:underline}.num .prov{margin:2px 0 0}
+.galbig .gal .th{width:312px;height:312px}.galbig .gal .th.add{width:104px;height:312px}.galbig .gal .th .tb button{width:34px;height:34px}.galbig .gal .th .tb button .i{width:18px;height:18px}.galbig .gal .th .badge{font-size:12px}
+@media (max-width:820px){.galbig .gal .th{width:228px;height:228px}.galbig .gal .th.add{height:228px}}
 @media (max-width:560px){.pick{gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
@@ -722,7 +724,7 @@ function viewHtml(r, v) {
     ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm${provTag(v, 'steps')}</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
     ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú${provTag(v, 'notes')}</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
     ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú đã ghim</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}
-    ${gal ? `<div class="card"><h3 style="margin-top:0">Ảnh</h3>${gal}</div>` : ''}`;
+    ${gal ? `<div class="card"><h3 style="margin-top:0">Ảnh</h3><div class="galbig">${gal}</div></div>` : ''}`;
 }
 function costKpis(st, v, scale = 1) {
   if (!st.hasCost) return '';
@@ -1700,7 +1702,7 @@ const ACT = {
   agOpenRecipe: d => { if (matchMedia('(max-width:820px)').matches) agentOpen(false); selectRecipe(d.id); },
   rmAgAtt: d => { UI.ag.att.splice(+d.id, 1); drawAgAtt(); },
   findImg: async d => { const r = cur(); if (!r) return; if (!ST.apiKey) return openSettings(); const n = await findImages(r); if (n) toast(`Đã thêm ${n} ảnh`); },
-  delImg: d => { const r = cur(); r.images = (r.images || []).filter(i => i.id !== d.id); if (r.coverId === d.id) r.coverId = null; r.updatedAt = Date.now(); save(); renderMain(); },
+  delImg: async d => { if (!(await confirmBox('Xoá ảnh?', 'Ảnh này sẽ bị xoá khỏi công thức.', 'Xoá', true))) return; const r = cur(); if (!r) return; r.images = (r.images || []).filter(i => i.id !== d.id); if (r.coverId === d.id) r.coverId = null; r.updatedAt = Date.now(); save(); renderMain(); },
   coverImg: d => { const r = cur(); r.coverId = d.id; r.updatedAt = Date.now(); save(); renderMain(); },
   zoomImg: d => zoomImg(cur(), d.id),
   imgAdd: d => openImgAdd(d && d.t),
