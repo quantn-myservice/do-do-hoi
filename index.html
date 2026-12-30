@@ -426,6 +426,7 @@ tr.dragging td,.catr.dragging{background:var(--acc2)}.dragging{box-shadow:0 4px 
 .iaprev img{max-width:100%;max-height:160px;border-radius:10px;margin-top:10px;display:block}
 .gal .th.add{display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);background:transparent;color:var(--mut);cursor:pointer;padding:0}.gal .th.add .i{width:22px;height:22px}.gal .th.add:hover{color:var(--acc);border-color:var(--acc)}
 .attlink{margin-top:8px}.attlink input{height:36px}
+.prov{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;line-height:1.5;color:var(--mut);background:var(--bg);border-radius:6px;padding:0 6px;vertical-align:middle;white-space:nowrap}.prov.src{background:transparent;padding:0;margin-left:4px;font-weight:400}.prov a{color:inherit;text-decoration:underline}.num .prov{margin:2px 0 0}
 @media (max-width:560px){.pick{gap:4px}.pkr .btn.ico{min-width:36px;width:36px;padding:0}.vt td:first-child{padding-left:0}}
 .card .chip{border-color:transparent;background:var(--bg)}.card[style*=warn2] .chip{background:#fff}
 .vnote{min-height:36px;display:flex;align-items:center}
@@ -596,13 +597,14 @@ function newRecipeObj(name) { return { id: uid(), name: name || 'Công thức m�
 function blankDraft() { return { fromId: null, sources: [], yq: '', yu: '', ings: [blankIng(), blankIng(), blankIng()], steps: '', notes: '', changeNote: '', baseId: null }; }
 function blankIng() { return { id: uid(), name: '', qty: '', unit: 'g', price: '', note: '' }; }
 function draftFrom(v) {
-  return { fromId: v.id, sources: v.sources || [], yq: fmtIn(parseQty(v.yield?.qty)), yu: v.yield?.unit || '', steps: v.steps || '', notes: v.notes || '', changeNote: '', baseId: v.baseId || null,
+  return { fromId: v.id, sources: v.sources || [], yq: fmtIn(parseQty(v.yield?.qty)), yu: v.yield?.unit || '', steps: v.steps || '', notes: v.notes || '', changeNote: '', baseId: v.baseId || null, prov: v.prov ? JSON.parse(JSON.stringify(v.prov)) : null,
     ings: v.ings.map(i => ({ id: i.id || uid(), name: i.name, qty: fmtIn(parseQty(i.qty)), unit: i.unit || '', price: fmtIn(parseQty(i.price)), note: i.note || '' })).concat([blankIng()]) };
 }
 function draftToVersion(r, d) {
-  return { id: uid(), no: Math.max(0, ...r.versions.map(x => x.no)) + 1, createdAt: Date.now(), archived: false,
+  const v = { id: uid(), no: Math.max(0, ...r.versions.map(x => x.no)) + 1, createdAt: Date.now(), archived: false,
     yield: { qty: parseQty(d.yq), unit: d.yu.trim() }, sources: d.sources || [], steps: d.steps.trim(), notes: d.notes.trim(), baseId: d.baseId || null, changeNote: '', pins: [],
     ings: d.ings.filter(i => i.name.trim() || i.qty.trim()).map(i => ({ id: i.id, name: i.name.trim(), qty: parseQty(i.qty), unit: i.unit.trim(), price: parseQty(i.price), note: i.note.trim() })) };
+  const pv = cleanProv(d.prov, d.ings); if (pv) v.prov = pv; return v;
 }
 /* Phần khác mà compareVersions chưa đếm: giá nhập tay, ghi chú dòng, nguyên liệu gốc, nguồn */
 function extraChanged(a, b) {
@@ -698,13 +700,14 @@ function renderMain() {
   if (UI.tab === 'view' && UI.editing) updateEdTotals();
   if (UI.tab === 'ai') scrollChat(true);
 }
+const provTag = (v, k) => { const o = v.prov && v.prov[k]; if (!o) return ''; const src = o === 'web' ? (v.sources || []).slice(0, 2).map(x => linkHtml(x.url)).join(' · ') : ''; return `<span class="prov" title="${esc(AI_NAME)} ${o === 'web' ? 'tìm trên web' : 'soạn'}">bổ sung</span>${src ? `<span class="prov src">${src}</span>` : ''}`; };
 function table(rows, opts = {}) {
-  const { showCost, hasBase, orig } = opts;
+  const { showCost, hasBase, orig, prov } = opts;
   const nameCell = (x, k) => {
     const sub = !!x.ov, mis = sub && x.c == null;
     return `<td><div class="pkr">${dgHandle('ing')}<button class="pick${sub ? ' on' : ''}" data-act="subPick" data-id="${esc(x.i.id)}" aria-label="Thay nguyên liệu"><span class="pl">${esc(sub ? x.ov.name : x.i.name)}</span>${icoSvg('down')}</button></div>${mis ? `<div class="xs mut">khác đơn vị</div>` : ''}${x.i.note ? `<div class="xs mut">${esc(x.i.note)}</div>` : ''}</td>`;
   };
-  return `<div class="tw"><table class="vt"><thead><tr><th>Nguyên liệu</th><th class="num">Số lượng</th><th class="num hm">% tổng</th>${hasBase ? '<th class="num hm">% so với gốc</th>' : ''}${showCost ? '<th class="num">Chi phí</th>' : ''}</tr></thead><tbody data-dgl="ing">${rows.map((x, k) => `<tr data-rk="${esc(x.i.id)}">${nameCell(x, k)}<td class="num">${fmtQty(x.q)} ${esc(x.i.unit)}</td><td class="num mut hm">${x.pct != null ? fmtQty(x.pct) + '%' : ''}</td>${hasBase ? `<td class="num mut hm">${x.bpct != null ? fmtQty(x.bpct) + '%' : ''}</td>` : ''}${showCost ? `<td class="num">${x.c != null ? fmtMoney(x.c) : (x.ov ? '-' : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tw"><table class="vt"><thead><tr><th>Nguyên liệu</th><th class="num">Số lượng</th><th class="num hm">% tổng</th>${hasBase ? '<th class="num hm">% so với gốc</th>' : ''}${showCost ? '<th class="num">Chi phí</th>' : ''}</tr></thead><tbody data-dgl="ing">${rows.map((x, k) => `<tr data-rk="${esc(x.i.id)}">${nameCell(x, k)}<td class="num">${fmtQty(x.q)} ${esc(x.i.unit)}${prov && prov[x.i.id] ? `<div><span class="prov" title="${esc(AI_NAME)} ${prov[x.i.id] === 'web' ? 'tìm trên web' : 'soạn'}">bổ sung</span></div>` : ''}</td><td class="num mut hm">${x.pct != null ? fmtQty(x.pct) + '%' : ''}</td>${hasBase ? `<td class="num mut hm">${x.bpct != null ? fmtQty(x.bpct) + '%' : ''}</td>` : ''}${showCost ? `<td class="num">${x.c != null ? fmtMoney(x.c) : (x.ov ? '-' : '')}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 /* Chế độ thử thay nguyên vật liệu: chỉ nằm trong bộ nhớ, không ghi vào công thức */
 const subMap = (r, v) => { if (!UI.sub || UI.sub.rid !== r.id || UI.sub.vid !== v.id) return null; const o = {}; Object.entries(UI.sub.map).forEach(([k, id]) => { const m = S.materials.find(x => x.id === id); if (m) o[k] = m; }); return Object.keys(o).length ? o : null; };
@@ -712,12 +715,12 @@ function viewHtml(r, v) {
   if (!v) return `<div class="card empty">Công thức này chưa có nội dung.<br><br><button class="btn pri" data-act="edit">Bắt đầu nhập công thức</button></div>`;
   const over = subMap(r, v), st = stats(v.ings, UI.scale, v.baseId, over), st0 = over ? stats(v.ings, UI.scale, v.baseId) : st, yq = v.yield?.qty;
   return `${galleryHtml(r)}
-    <div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}</div>
-      ${table(st.rows, { showCost: st.hasCost || st0.hasCost, hasBase: !!v.baseId, orig: over ? st0.rows : null })}
+    <div class="card"><div class="row sm cmeta"><span class="mut">${yq ? 'Làm' : 'Nhân ×'}</span><input class="qin" inputmode="decimal" value="${fmtQty(yq ? yq * UI.scale : UI.scale)}" data-f="scale" data-yq="${yq ? parseQty(yq) : 0}" aria-label="Số lượng">${yq ? `<span class="mut">${esc(v.yield.unit || '')}</span>` : ''}${provTag(v, 'yield')}</div>
+      ${table(st.rows, { showCost: st.hasCost || st0.hasCost, hasBase: !!v.baseId, orig: over ? st0.rows : null, prov: v.prov && v.prov.qty })}
       ${missingHtml(st)}
       <div class="row sm" style="margin-top:10px"><span>Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b></span></div>${costKpis(st, v, UI.scale)}</div>
-    ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
-    ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
+    ${v.steps ? `<div class="card"><h3 style="margin-top:0">Cách làm${provTag(v, 'steps')}</h3><ol class="steps">${v.steps.split('\n').filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^\s*\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>` : ''}
+    ${v.notes ? `<div class="card"><h3 style="margin-top:0">Ghi chú${provTag(v, 'notes')}</h3><div class="steps-txt">${esc(v.notes)}</div></div>` : ''}
     ${(v.pins || []).length ? `<div class="card"><h3 style="margin-top:0">📌 Ghi chú đã ghim</h3>${v.pins.map((p, i) => `<div class="msg ai" style="max-width:100%;margin-bottom:8px">${md(p.text)}<div class="msgmeta">${fmtDate(p.ts)} · ${esc(p.model || '')}<button class="btn sm" data-act="unpin" data-id="${i}">Bỏ ghim</button></div></div>`).join('')}</div>` : ''}`;
 }
 function costKpis(st, v, scale = 1) {
@@ -1418,28 +1421,99 @@ function addMatFor(name, unit) {
 }
 
 /* ============ Công thức mới: AI đọc chữ / ảnh / PDF ============ */
-const EXTRACT_PROMPT = `Bạn nhận một công thức nấu ăn / làm bánh / đồ uống do người dùng đưa dưới dạng bất kỳ: chữ gõ lộn xộn hay viết tắt, ảnh chụp (sách, giấy viết tay, màn hình) hoặc PDF. Hãy bóc tách thành JSON. CHỈ trả về JSON, không giải thích.
-Mẫu: {"recipes":[{"name":"tên sản phẩm","category":"loại (bánh, sốt, đồ uống…)","yield":{"qty":số hoặc null,"unit":"cái|phần|g…"},"ingredients":[{"name":"","qty":số hoặc null,"unit":"g|ml|quả|muỗng canh…","note":""}],"stepsSource":"given hoặc ai","steps":["bước 1","bước 2"],"notes":"lưu ý khi làm"}]}
-Về nguyên liệu: giữ đúng số lượng và đơn vị người dùng ghi (đổi phân số thành số thập phân; 1 lạng = 100 g; chén, muỗng thì giữ nguyên). Không ghi số lượng thì qty = null, KHÔNG tự bịa. Sửa lỗi chính tả rõ ràng. Tên nguyên liệu viết gọn, thống nhất (vd "trứng gà", "bột mì số 11", "đường"). Nhiều công thức khác nhau thì tách thành nhiều phần tử.
-Về cách làm:
-- Nếu người dùng ĐÃ ghi cách làm: giữ đúng ý, chỉ sắp xếp lại thành các bước rõ ràng, ngắn gọn, đúng thứ tự; đặt stepsSource = "given". Phần lưu ý có trong nguồn thì đưa vào notes.
-- Nếu CHƯA có cách làm (chỉ có tên sản phẩm và/hoặc danh sách nguyên liệu): hãy phân tích tên sản phẩm cùng các nguyên liệu và tỷ lệ để soạn các bước làm hợp lý, cụ thể (có nhiệt độ, thời gian, thứ tự trộn, dấu hiệu nhận biết khi đạt), đặt stepsSource = "ai". Trong notes ghi các lưu ý quan trọng khi làm sản phẩm đó: lỗi hay gặp và cách tránh, mẹo, cách bảo quản.
-- Nếu chỉ có tên món, chưa có nguyên liệu: soạn luôn nguyên liệu với số lượng cụ thể cho một mẻ vừa phải, và làm như trường hợp chưa có cách làm.
-Nếu ảnh/PDF không đọc được thì trả {"recipes":[]}.`;
-const EXTRACT_WEB = `
-CHẾ ĐỘ TÌM TRÊN MẠNG: người dùng chỉ đưa tên sản phẩm và mô tả mong muốn. Hãy dùng kết quả tìm kiếm web để tìm 1 đến 3 công thức uy tín (trang ẩm thực, blog làm bánh…), chọn hoặc tổng hợp công thức sát mô tả nhất, rồi chỉnh số lượng theo mô tả (số phần, độ ngọt, kích cỡ…). Đơn vị ưu tiên g và ml. Đặt stepsSource = "web". BẮT BUỘC thêm vào mỗi công thức trường "sources":[{"title":"tên trang","url":"link thật"}] liệt kê các trang bạn đã dựa vào. Chỉ ghi URL có trong kết quả tìm kiếm, tuyệt đối không bịa link. Không tìm được nguồn thì để sources rỗng và ghi rõ trong notes là công thức do ${AI_NAME} soạn.`;
+const EXTRACT_PROMPT = `Bạn là bộ XỬ LÝ DỮ LIỆU của ${AI_NAME}. Người dùng đưa công thức dưới dạng bất kỳ: chữ gõ lộn xộn hay viết tắt, ảnh chụp (sách, giấy viết tay, màn hình), PDF hoặc tệp. Nhiệm vụ DUY NHẤT: bóc tách đúng những gì CÓ TRONG NGUỒN thành JSON. TUYỆT ĐỐI không bịa, không bổ sung, không suy đoán, không tra cứu. CHỈ trả JSON, không giải thích.
+Mẫu: {"recipes":[{"name":"tên sản phẩm","category":"nhóm món hoặc rỗng","yield":{"qty":số hoặc null,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"g|ml|quả|muỗng canh…","note":""}],"steps":["bước 1","bước 2"],"notes":"","missing":["steps","notes","yield","category","ingredients","ingredient_qty:<tên nguyên liệu>"]}]}
+Quy tắc:
+- Nguyên liệu: giữ đúng số lượng và đơn vị đã ghi (đổi phân số thành số thập phân; 1 lạng = 100 g; chén, muỗng giữ nguyên). Không ghi số lượng thì qty = null, KHÔNG tự đặt. Tên viết gọn, thống nhất (vd "trứng gà", "bột mì số 11"). Sửa lỗi chính tả rõ ràng.
+- steps: CHÉP NGUYÊN VĂN từng bước người dùng viết. Chỉ được: tách bước theo dòng / số thứ tự, bỏ số thứ tự đầu dòng, sửa lỗi chính tả hiển nhiên, thống nhất thuật ngữ rõ ràng. KHÔNG diễn đạt lại, rút gọn, thêm hay bớt ý, đổi thứ tự, thêm nhiệt độ / thời gian mà họ không viết. Nguồn không có bước nào thì steps = [].
+- notes: mọi lưu ý, mẹo, cách bảo quản người dùng viết, chép NGUYÊN VĂN (nhiều ý nối bằng xuống dòng), không rút gọn. Không có thì "".
+- category và yield: chỉ điền khi nguồn nói rõ; không thì để rỗng / null.
+- missing: liệt kê mọi trường KHÔNG có trong nguồn theo đúng mẫu. Nếu nguồn chỉ có tên món (kèm mô tả): ingredients, steps, notes, yield, category đều thiếu, ingredients = [].
+- Nhiều công thức khác nhau thì tách thành nhiều phần tử. Ảnh / PDF không đọc được thì trả {"recipes":[]}.`;
+const SEARCH_PROMPT = `Bạn là bộ TÌM KIẾM DỮ LIỆU của ${AI_NAME}. Nhận một công thức (JSON: phần người dùng ĐÃ đưa) và danh sách "missing" là các trường còn thiếu. CHỈ điền các trường nằm trong missing. KHÔNG sửa, không viết lại, không nhắc lại bất kỳ trường nào đã có. Ưu tiên tìm trên web; không có nguồn thì tự soạn hợp lý. CHỈ trả JSON, chỉ gồm khoá của các trường thiếu:
+{"yield":{"qty":số,"unit":""},"category":"","ingredients":[{"name":"","qty":số,"unit":"g|ml|…","note":""}],"steps":["bước 1"],"notes":"","sources":[{"title":"tên trang","url":"link thật"}]}
+- steps: các bước cụ thể, đúng thứ tự (có nhiệt độ, thời gian, dấu hiệu nhận biết khi đạt). notes: lỗi hay gặp và cách tránh, mẹo, cách bảo quản.
+- missing có "ingredient_qty:<tên>": trả ingredients chỉ gồm các nguyên liệu thiếu số lượng, name ĐÚNG như đã có, kèm qty và unit hợp với phần còn lại của công thức.
+- missing có "ingredients" (chỉ có tên món và mô tả): tìm 1 đến 3 công thức uy tín (trang ẩm thực, blog làm bánh…), chọn hoặc tổng hợp công thức sát mô tả nhất, chỉnh số lượng theo mô tả (số phần, độ ngọt, kích cỡ…), đơn vị ưu tiên g và ml; trả ingredients đầy đủ cùng các trường thiếu khác.
+- category: chọn đúng một tên trong danh sách nhóm đã có nếu có.
+- sources: chỉ ghi URL có thật trong kết quả tìm kiếm, tuyệt đối không bịa link. Không tìm được nguồn thì sources rỗng.`;
+const EXTRACT_LBL = { steps: 'cách làm', notes: 'ghi chú', yield: 'sản lượng', category: 'nhóm món', ingredients: 'nguyên liệu', ingredient_qty: 'số lượng nguyên liệu' };
 function extractRecipes(text) {
   const cands = [], f = String(text).match(/```(?:json)?\s*([\s\S]*?)```/i); if (f) cands.push(f[1]);
   const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a >= 0 && b > a) cands.push(text.slice(a, b + 1));
-  for (const c of cands) { try { const o = JSON.parse(c), arr = (Array.isArray(o.recipes) ? o.recipes : [o]).filter(x => x && Array.isArray(x.ingredients) && x.ingredients.length); if (arr.length) return arr; } catch (e) {} }
+  for (const c of cands) { try { const o = JSON.parse(c), arr = (Array.isArray(o.recipes) ? o.recipes : [o]).filter(x => x && String(x.name || '').trim() && (Array.isArray(x.ingredients) || Array.isArray(x.steps) || x.missing)); if (arr.length) return arr; } catch (e) {} }
   return [];
+}
+/* Thiếu gì: tính bằng mã từ chính dữ liệu bóc tách, không tin hoàn toàn vào danh sách model tự khai */
+function computeMissing(o) {
+  const arr = a => (Array.isArray(a) ? a : String(a || '').split('\n')).map(x => String(x || '').trim()).filter(Boolean);
+  o.ingredients = (Array.isArray(o.ingredients) ? o.ingredients : []).filter(i => i && String(i.name || '').trim());
+  o.steps = arr(o.steps); o.notes = String(Array.isArray(o.notes) ? o.notes.join('\n') : (o.notes || '')).trim();
+  const m = [];
+  if (!o.ingredients.length) m.push('ingredients'); else o.ingredients.forEach(i => { if (parseQty(i.qty) == null) m.push('ingredient_qty:' + String(i.name).trim()); });
+  if (!o.steps.length) m.push('steps'); if (!o.notes) m.push('notes');
+  if (!(parseQty(o.yield?.qty) > 0)) m.push('yield'); if (!String(o.category || '').trim()) m.push('category');
+  return m;
+}
+function applyFound(o, f, cites, web) {
+  const miss = new Set((o.missing || []).map(x => x.split(':')[0])), prov = o.prov = o.prov || {}, filled = o.filled = o.filled || [];
+  const srcs = web ? mergeSources(f.sources, cites).filter(x => x.ok) : [], origin = srcs.length ? 'web' : 'ai';
+  const steps = (Array.isArray(f.steps) ? f.steps : String(f.steps || '').split('\n')).map(x => String(x).trim()).filter(Boolean);
+  if (miss.has('steps') && steps.length) { o.steps = steps; prov.steps = origin; filled.push('steps'); }
+  const nt = String(Array.isArray(f.notes) ? f.notes.join('\n') : (f.notes || '')).trim();
+  if (miss.has('notes') && nt) { o.notes = nt; prov.notes = origin; filled.push('notes'); }
+  if (miss.has('yield') && parseQty(f.yield?.qty) > 0) { o.yield = { qty: parseQty(f.yield.qty), unit: String(f.yield.unit || '') }; prov.yield = origin; filled.push('yield'); }
+  if (miss.has('category') && String(f.category || '').trim()) { o.category = String(f.category).trim(); filled.push('category'); }
+  const fi = (Array.isArray(f.ingredients) ? f.ingredients : []).filter(i => i && String(i.name || '').trim());
+  if (miss.has('ingredients') && fi.length) { o.ingredients = fi.map(i => ({ name: String(i.name), qty: parseQty(i.qty), unit: String(i.unit || ''), note: String(i.note || '') })); o.qtyAll = origin; filled.push('ingredients'); }
+  else if (miss.has('ingredient_qty')) {
+    let n = 0; fi.forEach(x => { const t = o.ingredients.find(i => norm(i.name) === norm(x.name) && parseQty(i.qty) == null); if (t && parseQty(x.qty) != null) { t.qty = parseQty(x.qty); if (!String(t.unit || '').trim()) t.unit = String(x.unit || ''); (o.qtyProv = o.qtyProv || {})[norm(t.name)] = origin; n++; } });
+    if (n) filled.push('ingredient_qty');
+  }
+  if (srcs.length && filled.length) o.sources = joinSources(o.sources, srcs);
+}
+async function searchMissing(o, text, web) {
+  const payload = { name: o.name, category: o.category || '', yield: o.yield || null, ingredients: o.ingredients.map(i => ({ name: i.name, qty: parseQty(i.qty), unit: i.unit || '' })), steps: o.steps, notes: o.notes, missing: o.missing, request: String(text || '').slice(0, 2000) };
+  const res = await askOnce([{ role: 'system', content: SEARCH_PROMPT + catHint() }, { role: 'user', content: JSON.stringify(payload) }], web ? forceWeb() : null);
+  const f = parseObj(res.text); if (!f) return false;
+  applyFound(o, f, web ? res.cites : [], web); return true;
+}
+/* Hai kỹ năng: (1) XỬ LÝ DỮ LIỆU - chép đúng nguồn người dùng đưa, (2) TÌM KIẾM DỮ LIỆU - chỉ điền phần còn thiếu */
+async function buildFromSource(text, atts, web, say = () => {}) {
+  say('Đang xử lý…');
+  const { parts, extra } = userParts(text || 'Hãy đọc công thức trong ảnh / file đính kèm.', atts);
+  const first = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: parts }], extra);
+  let list = extractRecipes(first.text);
+  if (!list.length && first.text.trim()) { /* trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
+    say('Đang sắp xếp lại…');
+    const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + first.text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên chữ và số liệu). Chỉ trả JSON.' }]);
+    list = extractRecipes(fix.text);
+  }
+  if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
+  for (const o of list) {
+    o.prov = {}; o.filled = []; o.missing = computeMissing(o); const whole = o.missing.includes('ingredients');
+    if (o.missing.length) { say('Đang tìm phần còn thiếu…'); try { await searchMissing(o, text, web); } catch (e) { if (whole) throw e; } }
+    if (!o.ingredients.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
+    const lbl = [...new Set(o.filled)].map(k => EXTRACT_LBL[k]);
+    o.changeNote = whole ? (o.sources?.length ? 'Tìm trên mạng' : `${AI_NAME} soạn`) : lbl.length ? 'Nhập từ nguồn, bổ sung: ' + lbl.join(', ') : 'Nhập từ nguồn';
+  }
+  return list;
+}
+function cleanProv(p, ings) {
+  if (!p) return undefined; const out = {}; ['steps', 'notes', 'yield'].forEach(k => { if (p[k]) out[k] = p[k]; });
+  const ids = new Set((ings || []).map(i => i.id)), q = {}; Object.entries(p.qty || {}).forEach(([k, v]) => { if (v && ids.has(k)) q[k] = v; }); if (Object.keys(q).length) out.qty = q;
+  return Object.keys(out).length ? out : undefined;
 }
 function recipeFromAI(o) {
   const r = newRecipeObj(String(o.name || 'Công thức mới')); r.category = catEnsure(o.category);
-  const d = { fromId: null, sources: cleanSources(o.sources), yq: fmtQty(parseQty(o.yield?.qty)), yu: String(o.yield?.unit || ''), steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || ''), notes: String(o.notes || ''), changeNote: '', baseId: null,
-    ings: o.ingredients.map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
-  const ai = o.stepsSource === 'ai', web = o.stepsSource === 'web' || d.sources.length > 0;
-  const v = draftToVersion(r, d); v.changeNote = web ? 'Tìm trên mạng' : 'Bản đầu tiên'; r.versions.push(v); r.mainId = v.id; return r;
+  const d = { fromId: null, sources: cleanSources(o.sources), yq: fmtIn(parseQty(o.yield?.qty)), yu: String(o.yield?.unit || ''), steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps || ''), notes: String(o.notes || ''), changeNote: '', baseId: null,
+    ings: o.ingredients.map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtIn(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
+  const pv = { ...(o.prov || {}), qty: {} };
+  if (!o.prov && o.stepsSource && o.stepsSource !== 'given') pv.steps = o.stepsSource === 'web' ? 'web' : 'ai';
+  d.ings.forEach(i => { const q = o.qtyAll || (o.qtyProv || {})[norm(i.name)]; if (q) pv.qty[i.id] = q; });
+  d.prov = pv;
+  const web = o.stepsSource === 'web' || d.sources.length > 0;
+  const v = draftToVersion(r, d); v.changeNote = o.changeNote || (web ? 'Tìm trên mạng' : 'Bản đầu tiên'); r.versions.push(v); r.mainId = v.id; return r;
 }
 const fileToDataUrl = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(f); });
 function fileToImage(file) {
@@ -1504,20 +1578,11 @@ function openNewRecipe() {
   $('#nGo').onclick = async () => {
     const t = $('#nTxt').value.trim(); if (!t && !UI.att.length) return toast('Hãy gõ công thức hoặc đính kèm ảnh / PDF');
     if (!ST.apiKey) { closeModal(); toast('Cần dán khoá OpenRouter'); return openSettings(); }
-    const btn = $('#nGo'), msg = $('#nMsg'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'Đang tạo…';
+    const btn = $('#nGo'), msg = $('#nMsg'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'Đang xử lý…';
     try {
       const arch = UI.att.length ? archiveAtts(UI.att.slice()) : null;
-      const { parts, extra } = userParts(t || 'Hãy đọc công thức trong ảnh / file đính kèm.', UI.att);
-      const web = $('#nWeb').checked, sys = EXTRACT_PROMPT + catHint() + (web ? EXTRACT_WEB : '');
-      if (web) msg.textContent = 'Đang tìm…';
-      const { text, cites } = await askOnce([{ role: 'system', content: sys }, { role: 'user', content: parts }], web ? forceWeb(extra) : extra);
-      let list = extractRecipes(text), cites2 = cites, raw = text;
-      if (!list.length && text.trim()) { /* AI trả lời bằng chữ thường thay vì JSON: nhờ chuyển lại một lần */
-        msg.textContent = 'Đang sắp xếp lại…';
-        const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT + catHint() }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên số liệu, giữ trường sources nếu có). Chỉ trả JSON.' }]);
-        list = extractRecipes(fix.text); raw = text;
-      }
-      if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
+      const web = $('#nWeb').checked;
+      const list = await buildFromSource(t, UI.att, web, x => { msg.textContent = x; });
       const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
       toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức` : 'Đã tạo công thức');
     } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt ' + AI_NAME + '”.' : friendly(e); }
@@ -1670,8 +1735,8 @@ document.addEventListener('input', e => {
   if (t.dataset.f === 'category' && t.value === '__new') { t.value = r.category || ''; catNewOpen(true); return; }
   if (t.dataset.f && ['name', 'category', 'tags'].includes(t.dataset.f)) { if (t.dataset.f === 'tags') r.tags = t.value.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean); else r[t.dataset.f] = t.value; r.updatedAt = Date.now(); renderSide(); save(); return; }
   if (!r.draft) return;
-  if (t.dataset.f && ['yq', 'yu', 'steps', 'notes', 'changeNote'].includes(t.dataset.f)) { r.draft[t.dataset.f] = t.value; updateEdTotals(); save(); return; }
-  if (t.dataset.i != null) { const i = r.draft.ings[+t.dataset.i]; i[t.dataset.k] = t.value; if (t.dataset.k === 'unit') { const p = $(`[data-pl="${t.dataset.i}"]`); if (p) p.placeholder = priceLabel(t.value); } updateEdTotals(); save(); }
+  if (t.dataset.f && ['yq', 'yu', 'steps', 'notes', 'changeNote'].includes(t.dataset.f)) { r.draft[t.dataset.f] = t.value; if (r.draft.prov) delete r.draft.prov[t.dataset.f === 'yq' || t.dataset.f === 'yu' ? 'yield' : t.dataset.f]; updateEdTotals(); save(); return; }
+  if (t.dataset.i != null) { const i = r.draft.ings[+t.dataset.i]; i[t.dataset.k] = t.value; if (t.dataset.k === 'qty' && r.draft.prov?.qty) delete r.draft.prov.qty[i.id]; if (t.dataset.k === 'unit') { const p = $(`[data-pl="${t.dataset.i}"]`); if (p) p.placeholder = priceLabel(t.value); } updateEdTotals(); save(); }
 });
 document.addEventListener('change', e => {
   const t = e.target, r = cur();
@@ -1746,7 +1811,7 @@ function barOutHtml() {
 const EDIT_PROMPT = `Bạn là trợ lý sửa công thức nấu ăn / làm bánh. Nhận (1) công thức hiện tại dạng JSON, (2) yêu cầu của người dùng bằng chữ và/hoặc ảnh. CHỈ trả về JSON, không giải thích thêm.
 Nếu yêu cầu là SỬA công thức: {"intent":"edit","changeNote":"tóm tắt ngắn điều đã đổi","reply":"một câu xác nhận","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":""} - trả về TOÀN BỘ công thức sau khi sửa (cả phần không đổi).
 Nếu yêu cầu là CÂU HỎI hoặc nhờ nhận xét: {"intent":"answer","reply":"câu trả lời tiếng Việt, gọn, có số liệu cụ thể"}.
-Quy tắc: chỉ đổi đúng phần được yêu cầu, giữ nguyên mọi thứ còn lại (tên, thứ tự, đơn vị, từng bước). Ví dụ "giảm đường còn 60g" → qty của đường = 60; "thêm 1g bột nở" → thêm một dòng mới; "bỏ muối" → xoá dòng; "nhân đôi" → nhân mọi số lượng; "nướng 160 độ 25 phút" → sửa đúng bước nướng. Không tự bịa con số người dùng không nói; thiếu thông tin quan trọng thì trả intent "answer" và hỏi lại ngắn gọn. Nếu có ảnh thì đọc nội dung ảnh như một phần yêu cầu.`;
+Quy tắc: chỉ đổi đúng phần được yêu cầu, giữ nguyên mọi thứ còn lại CHỮ NGHĨA ĐEN (tên, thứ tự, đơn vị, từng bước, ghi chú): phần không được nhắc tới phải chép lại y nguyên từng chữ, không diễn đạt lại, không rút gọn. Ví dụ "giảm đường còn 60g" → qty của đường = 60; "thêm 1g bột nở" → thêm một dòng mới; "bỏ muối" → xoá dòng; "nhân đôi" → nhân mọi số lượng; "nướng 160 độ 25 phút" → sửa đúng bước nướng. Không tự bịa con số người dùng không nói; thiếu thông tin quan trọng thì trả intent "answer" và hỏi lại ngắn gọn. Nếu có ảnh thì đọc nội dung ảnh như một phần yêu cầu.`;
 const MAT_PROMPT = () => `Bạn cập nhật bảng giá nguyên vật liệu cho người làm bếp. Nhận chữ gõ và/hoặc ảnh (hoá đơn, bảng giá, tin nhắn). CHỈ trả JSON: {"materials":[{"name":"tên gọn","price":số tiền VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":số gam của 1 đơn vị đếm (quả, gói…) hoặc null,"dens":số gam của 1 ml nếu bán theo lít hoặc null,"pieceUnit":"củ|quả|… nếu bán theo kg mà công thức dùng theo cái, hoặc null","pieceG":số gam của 1 pieceUnit hoặc null,"note":"","source":"link trang có giá nếu bạn tìm trên web, không thì rỗng","sourceTitle":"","estimated":true nếu giá do bạn tìm trên mạng hoặc ước lượng, false nếu do người dùng nói hoặc có trên hoá đơn}],"reply":"một câu tóm tắt"}. Nếu người dùng chỉ nêu tên mà chưa nói giá, hãy tìm giá bán lẻ phổ biến tại Việt Nam bằng kết quả tìm kiếm web, ghi source thật và đặt estimated=true. price luôn là VND cho 1 "unit": "180k" = 180000, "3tr" = 3000000, "3.800" = 3800. Hoá đơn ghi nhiều (vd 5kg x 100.000đ) thì quy về giá 1 kg. Tên nguyên liệu đã có trong danh sách thì dùng đúng tên đó: ${S.materials.map(m => m.name).join('; ') || '(chưa có)'}. Không bịa giá; dòng nào không rõ giá thì bỏ qua.`;
 function recipeJSON(r, v) {
   return JSON.stringify({ name: r.name, yield: v.yield, ingredients: v.ings.map(i => ({ name: i.name, qty: parseQty(i.qty), unit: i.unit, note: i.note || '' })), steps: (v.steps || '').split('\n').filter(x => x.trim()), notes: v.notes || '' });
@@ -1754,6 +1819,13 @@ function recipeJSON(r, v) {
 function versionFromAI(r, base, o) {
   const d = { fromId: base.id, sources: joinSources(base.sources, o.sources), yq: fmtQty(parseQty(o.yield?.qty ?? base.yield?.qty)), yu: String(o.yield?.unit ?? base.yield?.unit ?? ''), steps: Array.isArray(o.steps) ? o.steps.join('\n') : String(o.steps ?? base.steps ?? ''), notes: String(o.notes ?? base.notes ?? ''), changeNote: '', baseId: base.baseId,
     ings: o.ingredients.map(i => { const old = base.ings.find(x => norm(x.name) === norm(i.name)); return { id: old?.id || uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || old?.unit || ''), price: old && old.price != null ? fmtQty(old.price) : '', note: String(i.note ?? old?.note ?? '') }; }) };
+  d.prov = base.prov ? JSON.parse(JSON.stringify(base.prov)) : null;
+  if (d.prov) {
+    if (d.steps.trim() !== (base.steps || '').trim()) delete d.prov.steps;
+    if (d.notes.trim() !== (base.notes || '').trim()) delete d.prov.notes;
+    if (parseQty(d.yq) !== parseQty(base.yield?.qty) || d.yu.trim() !== (base.yield?.unit || '').trim()) delete d.prov.yield;
+    if (d.prov.qty) d.ings.forEach(i => { const old = base.ings.find(x => x.id === i.id); if (!old || parseQty(old.qty) !== parseQty(i.qty)) delete d.prov.qty[i.id]; });
+  }
   return draftToVersion(r, d);
 }
 async function barRun(mode) {
@@ -1795,6 +1867,8 @@ const joinSources = (a, b) => cleanSources([...(a || []), ...(b || [])]);
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return String(u || ''); } };
 const linkHtml = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t || hostOf(u))}</a>`;
 function sourcesHtml() { return ''; }
+const agentProv = (a, src) => { const given = new Set(Array.isArray(a.provided) ? a.provided : []), o = src.length ? 'web' : 'ai', p = {}; if (!given.has('steps') && (Array.isArray(a.steps) ? a.steps.length : String(a.steps || '').trim())) p.steps = o; if (!given.has('notes') && String(a.notes || '').trim()) p.notes = o; if (!given.has('yield') && parseQty(a.yield?.qty) > 0) p.yield = o; return p; };
+const agentNote = (a, src) => { const p = agentProv(a, src), l = Object.keys(p).map(k => EXTRACT_LBL[k]); return src.length && p.steps ? 'Tìm trên mạng' : l.length ? 'Nhập từ nguồn, bổ sung: ' + l.join(', ') : 'Nhập từ nguồn'; };
 /* nguồn AI ghi + trích dẫn thật từ kết quả tìm kiếm web của OpenRouter */
 function mergeSources(claimed, cites) {
   const real = new Set((cites || []).map(c => c.url));
@@ -2001,7 +2075,7 @@ CHỈ trả về MỘT đối tượng JSON, không viết gì ngoài JSON: {"re
 "actions" là danh sách thao tác (có thể rỗng). Các loại:
 1. {"type":"read","recipeId":"id"}: đọc đầy đủ một công thức khác trong danh sách (hệ thống tự đưa dữ liệu lại cho bạn, không cần người dùng xác nhận).
 2. {"type":"edit_recipe","recipeId":"id","changeNote":"tóm tắt thay đổi","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":"","sources":[{"title":"","url":""}]}: sửa công thức. Gửi TOÀN BỘ công thức sau khi sửa (cả phần không đổi).
-3. {"type":"create_recipe","name":"","category":"","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":"","sources":[{"title":"","url":""}]}: thêm công thức mới.
+3. {"type":"create_recipe","name":"","category":"","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":"","provided":["steps","notes","yield"],"sources":[{"title":"","url":""}]}: thêm công thức mới. Nếu người dùng đã đưa cách làm / ghi chú / sản lượng thì CHÉP NGUYÊN VĂN, không diễn đạt lại, và đưa tên trường đó vào "provided". Trường nào do bạn tìm hoặc tự soạn thì KHÔNG đưa vào "provided".
 4. {"type":"update_materials","materials":[{"name":"","price":số VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":null,"dens":null,"note":"","source":"link nếu có","estimated":true}]}: thêm hoặc đổi giá nguyên vật liệu. Dùng đúng tên đã có trong bảng khi sửa.
 5. {"type":"add_images","recipeId":"id","images":[{"url":"link trực tiếp tới ảnh","page":"link trang chứa ảnh"}]}: thêm ảnh sản phẩm tìm được trên web.
 Quy tắc:
@@ -2043,7 +2117,7 @@ function prepActions(list) {
     } else if (a.type === 'create_recipe') {
       if (!a.name || !Array.isArray(a.ingredients) || !a.ingredients.length) return;
       const src = cleanSources(a.sources);
-      out.push({ id, type: 'create_recipe', status: 'pending', data: { name: String(a.name), category: String(a.category || ''), yield: a.yield, ingredients: a.ingredients, steps: a.steps, notes: String(a.notes || ''), sources: src, stepsSource: src.length ? 'web' : 'ai' } });
+      out.push({ id, type: 'create_recipe', status: 'pending', data: { name: String(a.name), category: String(a.category || ''), yield: a.yield, ingredients: a.ingredients, steps: a.steps, notes: String(a.notes || ''), sources: src, prov: agentProv(a, src), changeNote: agentNote(a, src) } });
     } else if (a.type === 'update_materials') {
       const items = parseMatItems(a.materials); if (items.length) out.push({ id, type: 'update_materials', status: 'pending', items });
     } else if (a.type === 'add_images') {
