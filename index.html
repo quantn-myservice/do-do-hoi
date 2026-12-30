@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#c4572b">
-<meta name="description" content="Ví công thức: lưu phiên bản, so sánh, tính giá thành">
+<meta name="description" content="Ví công thức: lưu phiên bản, so sánh, tính giá thành, Recipebook AI">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -478,6 +478,7 @@ const store = {
 
 /* ============ Trạng thái ============ */
 const DEF_MODEL = 'openai/gpt-4o-mini';
+const AI_NAME = 'Recipebook AI';
 let S = { recipes: [], prices: {}, materials: [], meta: { lastExport: 0, created: Date.now() } };
 let ST = (() => { const d = { apiKey: '', model: DEF_MODEL, web: true, about: 'Tôi làm đồ ăn / bánh tại nhà để bán và muốn cải tiến công thức.' }; try { return Object.assign(d, JSON.parse(localStorage.getItem('rn-settings') || '{}')); } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem('rn-settings', JSON.stringify(ST)); } catch (e) {} };
@@ -665,7 +666,7 @@ function sideHtml() {
   const nv = (k, ic, l, act = 'page', extra = '') => `<button class="navi ${UI.page === k ? 'on' : ''}" data-act="${act}" data-id="${k}"><span class="ni">${ic}</span>${l}${extra}</button>`;
   const main = `<nav class="snav" style="padding-top:14px">${nv('recipes', '📖', 'Công thức', 'dnOpen', icoSvg('right').replace('class="i"', 'class="i nch"'))}${nv('materials', '🧂', 'Nguyên vật liệu')}${nv('cats', '🏷', 'Nhóm món')}</nav><div style="flex:1"></div>`;
   return `<div class="side-brand">Ví công thức</div>${UI.dn ? dnavHtml() : main}
-    <div class="side-foot"><button class="btn" style="width:100%;justify-content:center" data-act="settings">⚙ Cài đặt AI</button></div>`;
+    <div class="side-foot"><button class="btn" style="width:100%;justify-content:center" data-act="settings">⚙ Cài đặt ${AI_NAME}</button></div>`;
 }
 function bannerHtml() {
   const out = [];
@@ -827,10 +828,10 @@ Phiên bản người dùng đang xem:\n${v ? versionText(r, v) : '(chưa có n�
 }
 function friendly(e) {
   const s = e.status;
-  if (s === 401) return 'Khoá OpenRouter chưa đúng hoặc đã hết hạn. Bấm "⚙ Cài đặt AI" để dán lại khoá.';
+  if (s === 401) return 'Khoá OpenRouter chưa đúng hoặc đã hết hạn. Bấm "⚙ Cài đặt ' + AI_NAME + '" để dán lại khoá.';
   if (s === 402) return 'Tài khoản OpenRouter đã hết tiền. Hãy nạp thêm, hoặc chọn mô hình có nhãn "Miễn phí".';
   if (s === 429) return 'Đang gửi quá nhanh hoặc mô hình đang quá tải. Đợi một lúc rồi thử lại.';
-  if (s === 404) return 'Mô hình này hiện không dùng được. Vào "⚙ Cài đặt AI" để chọn mô hình khác.';
+  if (s === 404) return 'Mô hình này hiện không dùng được. Vào "⚙ Cài đặt ' + AI_NAME + '" để chọn mô hình khác.';
   if (s) return `Lỗi từ OpenRouter (${s}): ${e.message}`;
   if (e instanceof TypeError) return 'Không kết nối được Internet hoặc OpenRouter. Kiểm tra mạng rồi thử lại.';
   return e.message || String(e);
@@ -917,7 +918,7 @@ function confirmBox(title, msg, ok = 'Đồng ý', danger = false) {
 function openSettings(edit) {
   if (edit || !ST.apiKey) return openSettingsEdit();
   const k = ST.apiKey, mask = k.length > 10 ? k.slice(0, 6) + '…' + k.slice(-4) : '••••••';
-  modal(`<h2>⚙ Cài đặt AI</h2>
+  modal(`<h2>⚙ Cài đặt ${AI_NAME}</h2>
   <div class="kv"><span class="mut sm">Khoá OpenRouter</span><b>${esc(mask)}</b></div>
   <div class="kv"><span class="mut sm">Mô hình</span><b>${esc(ST.model)}</b></div>
   <div class="kv"><span class="mut sm">Tìm trên mạng</span><b>${ST.web !== false ? 'Bật' : 'Tắt'}</b></div>
@@ -931,7 +932,7 @@ async function apiKeyTest() {
   catch (e) { m.style.color = 'var(--bad)'; m.textContent = '✗ ' + friendly(e); }
 }
 function openSettingsEdit() {
-  modal(`<h2>⚙ Cài đặt AI</h2>
+  modal(`<h2>⚙ Cài đặt ${AI_NAME}</h2>
   <label class="sm"><b>Khoá OpenRouter</b></label>
   <input type="password" id="sKey" value="${esc(ST.apiKey)}" placeholder="sk-or-..." autocomplete="off">
   <label class="sm"><b>Mô hình</b></label>
@@ -1419,7 +1420,7 @@ Về cách làm:
 - Nếu chỉ có tên món, chưa có nguyên liệu: soạn luôn nguyên liệu với số lượng cụ thể cho một mẻ vừa phải, và làm như trường hợp chưa có cách làm.
 Nếu ảnh/PDF không đọc được thì trả {"recipes":[]}.`;
 const EXTRACT_WEB = `
-CHẾ ĐỘ TÌM TRÊN MẠNG: người dùng chỉ đưa tên sản phẩm và mô tả mong muốn. Hãy dùng kết quả tìm kiếm web để tìm 1 đến 3 công thức uy tín (trang ẩm thực, blog làm bánh…), chọn hoặc tổng hợp công thức sát mô tả nhất, rồi chỉnh số lượng theo mô tả (số phần, độ ngọt, kích cỡ…). Đơn vị ưu tiên g và ml. Đặt stepsSource = "web". BẮT BUỘC thêm vào mỗi công thức trường "sources":[{"title":"tên trang","url":"link thật"}] liệt kê các trang bạn đã dựa vào. Chỉ ghi URL có trong kết quả tìm kiếm, tuyệt đối không bịa link. Không tìm được nguồn thì để sources rỗng và ghi rõ trong notes là công thức do AI soạn.`;
+CHẾ ĐỘ TÌM TRÊN MẠNG: người dùng chỉ đưa tên sản phẩm và mô tả mong muốn. Hãy dùng kết quả tìm kiếm web để tìm 1 đến 3 công thức uy tín (trang ẩm thực, blog làm bánh…), chọn hoặc tổng hợp công thức sát mô tả nhất, rồi chỉnh số lượng theo mô tả (số phần, độ ngọt, kích cỡ…). Đơn vị ưu tiên g và ml. Đặt stepsSource = "web". BẮT BUỘC thêm vào mỗi công thức trường "sources":[{"title":"tên trang","url":"link thật"}] liệt kê các trang bạn đã dựa vào. Chỉ ghi URL có trong kết quả tìm kiếm, tuyệt đối không bịa link. Không tìm được nguồn thì để sources rỗng và ghi rõ trong notes là công thức do ${AI_NAME} soạn.`;
 function extractRecipes(text) {
   const cands = [], f = String(text).match(/```(?:json)?\s*([\s\S]*?)```/i); if (f) cands.push(f[1]);
   const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a >= 0 && b > a) cands.push(text.slice(a, b + 1));
@@ -1509,10 +1510,10 @@ function openNewRecipe() {
         const fix = await askOnce([{ role: 'system', content: EXTRACT_PROMPT + catHint() }, { role: 'user', content: 'Đây là câu trả lời có công thức:\n\n' + text + '\n\nHãy chuyển đúng công thức trong đó thành JSON theo mẫu (giữ nguyên số liệu, giữ trường sources nếu có). Chỉ trả JSON.' }]);
         list = extractRecipes(fix.text); raw = text;
       }
-      if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt AI”.');
+      if (web) list.forEach(o => { o.sources = mergeSources(o.sources, cites); if (o.sources.length) o.stepsSource = 'web'; }); if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
       const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
       toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức` : 'Đã tạo công thức');
-    } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt AI”.' : friendly(e); }
+    } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt ' + AI_NAME + '”.' : friendly(e); }
   };
   $('#nTxt').focus();
 }
@@ -1635,7 +1636,7 @@ const ACT = {
   wsJoinSkip: () => { closeModal(); const r = JOIN_RES; JOIN_RES = null; r && r(false); },
   wsLeave: () => { if (confirm('Gỡ workspace này khỏi danh sách trên máy? Dữ liệu trên Drive vẫn còn.')) wsRemove(); },
   moreMenu: () => { const r = cur(); if (!r) return; const v = viewedV(r), view = UI.tab === 'view' && !UI.editing && v, ro = RO();
-    const items = (view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button>` : '') + (view && !ro ? `<label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} AI tìm ảnh</button>` : '') + (ro ? '' : `<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}`);
+    const items = (view ? `<button class="btn" data-act="mmDo" data-id="analyze">✨ Phân tích</button>` : '') + (view && !ro ? `<label class="btn"><input type="file" data-f="recimg" accept="image/*" multiple hidden>${icoSvg('image')} Thêm ảnh</label><button class="btn" data-act="mmDo" data-id="findImg">${icoSvg('globe')} ${AI_NAME} tìm ảnh</button>` : '') + (ro ? '' : `<button class="btn" data-act="mmDo" data-id="fav">${r.fav ? '★ Bỏ yêu thích' : '☆ Yêu thích'}</button><button class="btn" data-act="mmDo" data-id="archiveRecipe">${r.archived ? '↩ Khôi phục' : '📦 Lưu trữ'}</button>${r.archived ? '<button class="btn danger" data-act="mmDo" data-id="delRecipe">🗑 Xoá hẳn</button>' : ''}`);
     if (items) modal(`<div class="mm">${items}</div>`); },
   mmDo: d => { closeModal(); ACT[d.id] && ACT[d.id]({}); },
   quick: d => sendAI(QUICK[+d.id][1]),
@@ -1765,7 +1766,7 @@ async function barRun(mode) {
       const items = parseMatItems(o.materials).map(x => ({ ...x, old: matFor(x.name) || null }));
       UI.bar = { kind: 'mat', items, reply: o.reply };
     }
-  } catch (e) { UI.bar = { kind: 'err', msg: e.status === 400 && atts.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt AI”.' : (e.message || friendly(e)) }; }
+  } catch (e) { UI.bar = { kind: 'err', msg: e.status === 400 && atts.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt ' + AI_NAME + '”.' : (e.message || friendly(e)) }; }
   refreshBar();
 }
 function barApply() {
@@ -1854,7 +1855,7 @@ function zoomImg(r, id) {
 
 /* ============ Nguyên vật liệu: tự bổ sung + AI tìm giá ============ */
 const PRICE_PROMPT = `Bạn tra giá nguyên vật liệu thực phẩm bán lẻ tại Việt Nam (siêu thị, chợ online, cửa hàng làm bánh). Dùng kết quả tìm kiếm web. CHỈ trả JSON: {"materials":[{"name":"ĐÚNG tên được hỏi","price":số VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":số gam của 1 đơn vị đếm (quả, gói…) hoặc null,"dens":số gam của 1 ml nếu bán theo lít hoặc null,"pieceUnit":"củ|quả|… nếu bán theo kg mà công thức dùng theo cái, hoặc null","pieceG":số gam của 1 pieceUnit hoặc null,"source":"link trang có giá","sourceTitle":"tên trang","note":"quy cách, ví dụ gói 500 g"}],"reply":"một câu tóm tắt"}.
-Quy tắc: price là giá của đúng 1 unit. Đồ rắn / bột dùng kg, chất lỏng dùng lít, đồ đếm được dùng quả / cái / gói. Giá niêm yết theo gói thì quy ra giá 1 kg hoặc 1 lít. Chỉ ghi source là link thật có trong kết quả tìm kiếm. Không tìm thấy thì vẫn đưa mức giá phổ biến hợp lý ở Việt Nam, để source rỗng và note "ước lượng của AI, chưa có nguồn". Mọi giá đều chỉ là ước tính để người dùng sửa lại.`;
+Quy tắc: price là giá của đúng 1 unit. Đồ rắn / bột dùng kg, chất lỏng dùng lít, đồ đếm được dùng quả / cái / gói. Giá niêm yết theo gói thì quy ra giá 1 kg hoặc 1 lít. Chỉ ghi source là link thật có trong kết quả tìm kiếm. Không tìm thấy thì vẫn đưa mức giá phổ biến hợp lý ở Việt Nam, để source rỗng và note "ước lượng của ${AI_NAME}, chưa có nguồn". Mọi giá đều chỉ là ước tính để người dùng sửa lại.`;
 const parseMatItems = arr => (Array.isArray(arr) ? arr : []).map(x => ({
   name: String(x.name || '').trim(), price: parseQty(x.price), unit: String(x.unit || '').trim(), perG: parseQty(x.perG) || null, dens: parseQty(x.dens) || null,
   pieces: (x.pieceUnit && parseQty(x.pieceG) > 0) ? { unit: String(x.pieceUnit).trim(), g: parseQty(x.pieceG) } : null,
@@ -1902,7 +1903,7 @@ function afterNewRecipe(r) {
 }
 
 /* ============ Trợ lý AI: ngăn chat ở mép phải ============ */
-const AGENT_PROMPT = `Bạn là trợ lý AI nằm trong app "Ví công thức" của người làm bếp / làm bánh tại nhà. Bạn đọc được toàn bộ công thức và bảng nguyên vật liệu (dữ liệu bên dưới) và làm được mọi việc: tìm kiếm trên web, đọc và phân tích công thức, trả lời câu hỏi, đề xuất sửa công thức, sửa nguyên vật liệu, thêm công thức mới, tìm ảnh sản phẩm.
+const AGENT_PROMPT = `Bạn là ${AI_NAME}, trợ lý nằm trong app "Ví công thức" của người làm bếp / làm bánh tại nhà. Bạn đọc được toàn bộ công thức và bảng nguyên vật liệu (dữ liệu bên dưới) và làm được mọi việc: tìm kiếm trên web, đọc và phân tích công thức, trả lời câu hỏi, đề xuất sửa công thức, sửa nguyên vật liệu, thêm công thức mới, tìm ảnh sản phẩm.
 CHỈ trả về MỘT đối tượng JSON, không viết gì ngoài JSON: {"reply":"câu trả lời tiếng Việt, markdown gọn, có số liệu cụ thể","actions":[...]}
 "actions" là danh sách thao tác (có thể rỗng). Các loại:
 1. {"type":"read","recipeId":"id"}: đọc đầy đủ một công thức khác trong danh sách (hệ thống tự đưa dữ liệu lại cho bạn, không cần người dùng xác nhận).
@@ -2065,8 +2066,8 @@ function agentOpen(on) {
 }
 function agentMount() {
   if ($('#agent')) return;
-  document.body.insertAdjacentHTML('beforeend', `<button id="agFab" data-act="agOpen" aria-label="Mở trợ lý" title="Trợ lý">${icoSvg('spark')}</button><div id="agScrim" data-act="agClose"></div>
-    <aside id="agent" aria-label="Trợ lý"><div class="agh"><b class="sp">${icoSvg('spark')} Trợ lý</b><button class="btn sm" id="agWebBtn" data-act="agWeb" title="Tìm trên web"></button><button class="btn sm icon" data-act="agClear" title="Xoá hội thoại" aria-label="Xoá hội thoại">${icoSvg('trash')}</button><button class="btn sm icon" data-act="agClose" title="Đóng" aria-label="Đóng">${icoSvg('x')}</button></div>
+  document.body.insertAdjacentHTML('beforeend', `<button id="agFab" data-act="agOpen" aria-label="Mở ${AI_NAME}" title="${AI_NAME}">${icoSvg('spark')}</button><div id="agScrim" data-act="agClose"></div>
+    <aside id="agent" aria-label="${AI_NAME}"><div class="agh"><b class="sp">${icoSvg('spark')} ${AI_NAME}</b><button class="btn sm" id="agWebBtn" data-act="agWeb" title="Tìm trên web"></button><button class="btn sm icon" data-act="agClear" title="Xoá hội thoại" aria-label="Xoá hội thoại">${icoSvg('trash')}</button><button class="btn sm icon" data-act="agClose" title="Đóng" aria-label="Đóng">${icoSvg('x')}</button></div>
     <div id="agLog" class="agl chat"></div>
     <div class="agc"><div class="row" id="agAtt"></div><textarea id="agIn" class="ai-in" placeholder="Nhập yêu cầu…"></textarea>
     <div class="row" style="margin-top:8px">${attBtn('agimg')}<span class="sp"></span><button class="btn pri" id="agSend" data-act="agSend"></button></div></div></aside>`);
