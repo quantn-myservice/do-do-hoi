@@ -1104,7 +1104,7 @@ async function pdfBuild(items, o) {
   if (o.fit && !o._k) {
     for (let gi = 0; gi < groups.length; gi++) {
       let best = 0;
-      for (const img of [1, 0]) { for (let k = 1; k >= 0.77; k -= 0.03) { await pdfBuild(groups[gi], { ...o, fit: 0, _k: k, img: o.img && img }); if (pdfBuild.lastPages === 1) { best = { k, img }; break; } } if (best) break; }
+      for (const img of [1, 0]) { for (let k = 1; k >= 0.84; k -= 0.03) { await pdfBuild(groups[gi], { ...o, fit: 0, _k: k, img: o.img && img }); if (pdfBuild.lastPages === 1) { best = { k, img }; break; } } if (best) break; }
       if (best) { ks[gi] = best.k; if (!best.img) groups[gi].noImg = 1; } else tooLong.push(groups[gi][0].r.name);
     }
   }
@@ -1137,9 +1137,31 @@ async function pdfBuild(items, o) {
       const ih = 205, data = await pdfImg(cv, CW, ih);
       if (data) { need(ih + 16); doc.saveGraphicsState(); doc.roundedRect(M, y, CW, ih, 12, 12, null); doc.clip(); doc.discardPath(); doc.addImage(data, 'JPEG', M, y, CW, ih); doc.restoreGraphicsState(); stroke(LN); doc.roundedRect(M, y, CW, ih, 12, 12, 'S'); y += ih + 14; }
     }
+    if (g.length > 1 && o.ing) {
+      /* Gom: một bảng chung. Cột đầu là nguyên liệu, các cột sau là từng công thức; công thức không dùng thì để trống */
+      const sts = g.map(it => stats(it.v.ings)), keys = [], names = {};
+      sts.forEach(t => t.rows.forEach(x => { const kk = norm(x.i.name || ''); if (kk && !keys.includes(kk)) { keys.push(kk); names[kk] = x.i.name; } }));
+      if (keys.length) {
+        h2('Nguyên liệu');
+        const nc = g.length, colW = Math.min(104, CW * 0.6 / nc), nameW = CW - nc * colW - 12, colR = i => M + CW - 8 - (nc - 1 - i) * colW;
+        const head = () => { need(40); fill(BEI); doc.roundedRect(M, y, CW, 30, 6, 6, 'F'); font(1, 7.5, MUT); doc.text('NGUYÊN LIỆU', M + 12, y + 18, { charSpace: .5 }); g.forEach((it, i) => { font(1, 8.5, ACC); const nl = wrap(formName(r, it.v.form || ''), colW - 6); doc.text(nl[0], colR(i), y + 18, { align: 'right' }); }); y += 36; };
+        head();
+        keys.forEach(kk => {
+          font(1, 10.5, INK); const nl = wrap(names[kk], nameW - 6), rh = nl.length * 14 + 10;
+          if (y + rh > BOT) { newPage(); head(); }
+          font(1, 10.5, INK); nl.forEach((l, i) => doc.text(l, M + 12, y + 11 + i * 14));
+          sts.forEach((t, i) => { const x = t.rows.find(q => norm(q.i.name || '') === kk); if (!x) return; font(0, 10.5, INK); doc.text(T(x.q == null ? '-' : fmtQty(x.q) + ' ' + (x.i.unit || '')).trim(), colR(i), y + 11, { align: 'right' }); });
+          y += rh; stroke(LN); doc.line(M, y - 3, W - M, y - 3);
+        });
+        const foot = (lab, fn) => { if (!g.some((it, i) => fn(it, i))) return; need(26); font(1, 9.5, MUT); doc.text(T(lab), M + 12, y + 14); g.forEach((it, i) => { const t = fn(it, i); if (t) { font(1, 10.5, INK); doc.text(T(t), colR(i), y + 14, { align: 'right' }); } }); y += 22; stroke(LN); doc.line(M, y - 3, W - M, y - 3); };
+        foot('Làm ra', it => { const q = parseQty(it.v.yield?.qty); return q ? fmtQty(q) + ' ' + (it.v.yield?.unit || 'phần') : ''; });
+        if (o.price) { foot('Chi phí cả mẻ', (it, i) => sts[i].hasCost ? money(sts[i].cost) : ''); foot('Giá 1 đơn vị', (it, i) => { const q = parseQty(it.v.yield?.qty); return sts[i].hasCost && q ? money(sts[i].cost / q) : ''; }); }
+        y += 6;
+      }
+    }
     for (let k = 0; k < g.length; k++) {
     v = g[k].v; st = stats(v.ings); yq = parseQty(v.yield?.qty); un = v.yield?.unit || 'phần';
-    if (g.length > 1) { need(70); y += 16; fill(ACC); doc.roundedRect(M, y, CW, 28, 7, 7, 'F'); font(1, 12.5, [255, 255, 255]); doc.text(wrap('Công thức ' + (k + 1) + ': ' + formName(r, v.form || ''), CW - 24)[0], M + 14, y + 18.5); y += 32; if (yq) { font(0, 9.5, MUT); doc.text(T('Làm ra ' + fmtQty(yq) + ' ' + un), M, y + 8); y += 14; } }
+    if (g.length > 1) continue;
     // Nguyên liệu
     if (o.ing && st.rows.length) {
       h2('Nguyên liệu');
@@ -1518,7 +1540,7 @@ function openMat(id, preset) {
     else S.materials.push(normMat({ id: uid(), name, ...f, note, est, updatedAt: Date.now(), history: [] }));
     save(); closeModal(); renderMain(); renderSide(); toast('Đã lưu giá');
   };
-  const d = $('#mDel'); if (d) d.onclick = async () => { closeModal(); if (await confirmBox('Xoá nguyên vật liệu?', `Xoá <b>${esc(m.name)}</b>. Các công thức dùng nó sẽ không còn tính được giá.`, 'Xoá', true)) { S.materials = S.materials.filter(x => x !== m); save(); renderMain(); } };
+  const d = $('#mDel'); if (d) d.onclick = async () => { closeModal(); if (await confirmBox('Xoá nguyên vật liệu?', `Xoá <b>${esc(m.name)}</b>. Các công thức dùng nó sẽ không còn tính được giá.`, 'Xoá', true)) { (S.meta.deleted = S.meta.deleted || {})['m' + m.id] = Date.now(); S.materials = S.materials.filter(x => x !== m); save(); renderMain(); } };
 }
 function addMatFor(name, unit) {
   const m = matFor(name);
@@ -2827,7 +2849,8 @@ function mergeData(d) {
   Object.entries(d.deleted || {}).forEach(([k, v]) => { if ((S.meta.deleted[k] || 0) < v) S.meta.deleted[k] = v; });
   (d.recipes || []).forEach(x => { const o = R(x.id); if (!o) { note(x, null); x.chat = x.chat || []; S.recipes.push(x); } else if ((x.updatedAt || 0) > (o.updatedAt || 0)) { note(x, o); x.chat = o.chat || []; x.draft = o.draft || null; const loc = new Map((o.images || []).map(i => [i.id, i])); (x.images || []).forEach(i => { const l = loc.get(i.id); if (l && l.data) i.data = l.data; }); S.recipes[S.recipes.indexOf(o)] = x; } });
   S.recipes = S.recipes.filter(r => !((S.meta.deleted[r.id] || 0) >= (r.updatedAt || 0)));
-  (d.materials || []).forEach(x => { const i = S.materials.findIndex(y => y.id === x.id || norm(y.name) === norm(x.name)); if (i < 0) { note(x, null); S.materials.push(x); } else if ((x.updatedAt || 0) > (S.materials[i].updatedAt || 0)) { note(x, S.materials[i]); S.materials[i] = x; } });
+  (d.materials || []).forEach(x => { if ((S.meta.deleted['m' + x.id] || 0) >= (x.updatedAt || 0)) return; const i = S.materials.findIndex(y => y.id === x.id || norm(y.name) === norm(x.name)); if (i < 0) { note(x, null); S.materials.push(x); } else if ((x.updatedAt || 0) > (S.materials[i].updatedAt || 0)) { note(x, S.materials[i]); S.materials[i] = x; } });
+  S.materials = S.materials.filter(m => !((S.meta.deleted['m' + m.id] || 0) >= (m.updatedAt || 0)));
   S.cats = S.cats || [];
   (d.cats || []).forEach(x => { if ((S.meta.deleted['c' + x.id] || 0) >= (x.updatedAt || 0)) return; const i = S.cats.findIndex(y => y.id === x.id); if (i < 0) { if (!catByName(x.name)) S.cats.push(x); } else if ((x.updatedAt || 0) > (S.cats[i].updatedAt || 0)) S.cats[i] = x; });
   S.cats = S.cats.filter(c => !((S.meta.deleted['c' + c.id] || 0) >= (c.updatedAt || 0))); catSync();
