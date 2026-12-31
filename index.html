@@ -1057,8 +1057,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.dn && e
 /* Thư viện + font chỉ được tải khi bấm Xuất (jsDelivr), sau đó service worker giữ lại để dùng offline. */
 const PDF_JS = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
 const PDF_FONT = f => 'https://cdn.jsdelivr.net/gh/google/fonts@1cfe4cb468a703a247ca2d02410f80841b496218/ofl/bevietnampro/BeVietnamPro-' + f + '.ttf';
-const PDF_OPTS = [['img', 'Ảnh'], ['info', 'Thông tin'], ['ing', 'Nguyên liệu'], ['pct', '% theo tổng'], ['steps', 'Cách làm'], ['notes', 'Ghi chú'], ['price', 'Giá'], ['hist', 'Lịch sử phiên bản']];
-const PDFP = (() => { try { return Object.assign({ group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 0, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf2') || '{}')); } catch (e) { return { group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 0, hist: 0 }; } })();
+const PDF_OPTS = [['img', 'Ảnh'], ['info', 'Thông tin'], ['ing', 'Nguyên liệu'], ['pct', '% theo tổng'], ['steps', 'Cách làm'], ['notes', 'Ghi chú'], ['price', 'Giá'], ['hist', 'Lịch sử phiên bản'], ['fit', 'Vừa 1 trang A4 (mỗi món)']];
+const PDFP = (() => { try { return Object.assign({ fit: 1, group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 0, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf2') || '{}')); } catch (e) { return { fit: 1, group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 0, hist: 0 }; } })();
 let pdfLib = null;
 async function pdfLoad() {
   if (pdfLib) return pdfLib;
@@ -1082,7 +1082,11 @@ function pdfImg(im, w, h) {
 async function pdfBuild(items, o) {
   const L = await pdfLoad(), doc = new L.jsPDF({ unit: 'pt', format: 'a4', compress: true });
   doc.addFileToVFS('BVP-R.ttf', L.reg); doc.addFont('BVP-R.ttf', 'BVP', 'normal'); doc.addFileToVFS('BVP-B.ttf', L.bold); doc.addFont('BVP-B.ttf', 'BVP', 'bold');
-  const W = 595.28, H = 841.89, M = 52, CW = W - 2 * M, TOP = 56, BOT = H - 62;
+  /* K < 1: dàn trang trên khổ ảo lớn hơn rồi thu nhỏ về A4 (dùng cho "Vừa 1 trang") */
+  const PW = 595.28, PH = 841.89; let K = 1, W, H, M, CW, TOP, BOT; const scaled = new Set();
+  const setK = k => { K = k; W = PW / k; H = PH / k; M = 52 / k; CW = W - 2 * M; TOP = 56 / k; BOT = H - 62 / k; };
+  const begin = () => { if (K !== 1) { doc.saveGraphicsState(); doc.setCurrentTransformationMatrix(new doc.Matrix(K, 0, 0, K, 0, PH * (1 - K))); scaled.add(doc.getNumberOfPages()); } };
+  setK(o._k || 1);
   const INK = [43, 36, 32], MUT = [122, 110, 101], ACC = [196, 87, 43], BEI = [250, 246, 240], BE2 = [246, 230, 219], LN = [232, 223, 213];
   let y = TOP, curName = '';
   const T = s => String(s ?? '').normalize('NFC').replace(/[\u00a0\u202f]/g, ' ');
@@ -1090,18 +1094,27 @@ async function pdfBuild(items, o) {
   const wrap = (s, w) => doc.splitTextToSize(T(s), w);
   const fill = c => doc.setFillColor(...c), stroke = c => { doc.setDrawColor(...c); doc.setLineWidth(.6); };
   const contHead = () => { if (!curName) return; font(0, 8.5, MUT); doc.text(T(curName), M, TOP - 8); stroke(LN); doc.line(M, TOP - 2, W - M, TOP - 2); y = TOP + 12; };
-  const newPage = () => { doc.addPage(); y = TOP; contHead(); };
+  const newPage = () => { doc.addPage(); begin(); y = TOP; contHead(); };
   const need = h => { if (y + h > BOT) newPage(); };
   const h2 = t => { need(54); y += 12; font(1, 13, ACC); doc.text(T(t), M, y + 11); y += 20; stroke(LN); doc.line(M, y, W - M, y); y += 10; };
   const money = n => T(fmtMoney(n));
   const stepsOf = v => String(v.steps || '').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
   const groups = []; items.forEach(it => { const last = groups[groups.length - 1]; if (o.group && last && last[0].r.id === it.r.id) last.push(it); else groups.push([it]); });
+  const tooLong = [], ks = groups.map(() => o._k || 1);
+  if (o.fit && !o._k) {
+    for (let gi = 0; gi < groups.length; gi++) {
+      let best = 0;
+      for (const img of [1, 0]) { for (let k = 1; k >= 0.77; k -= 0.03) { await pdfBuild(groups[gi], { ...o, fit: 0, _k: k, img: o.img && img }); if (pdfBuild.lastPages === 1) { best = { k, img }; break; } } if (best) break; }
+      if (best) { ks[gi] = best.k; if (!best.img) groups[gi].noImg = 1; } else tooLong.push(groups[gi][0].r.name);
+    }
+  }
   const nToc = groups.length >= 3 ? Math.ceil(groups.length / 28) : 0, starts = [];
   for (let i = 1; i < nToc; i++) doc.addPage();
 
   for (let n = 0; n < groups.length; n++) {
     const g = groups[n], { r, v: v0 } = g[0]; let v = v0;
     if (n > 0 || nToc) doc.addPage();
+    setK(ks[n]); begin();
     starts.push(doc.getNumberOfPages()); y = TOP; curName = '';
     let st = stats(v.ings), yq = parseQty(v.yield?.qty), un = v.yield?.unit || 'phần';
     // Tiêu đề
@@ -1119,7 +1132,7 @@ async function pdfBuild(items, o) {
       }
     }
     // Ảnh bìa
-    const cv = o.img ? coverOf(r) : null;
+    const cv = o.img && !g.noImg ? coverOf(r) : null;
     if (cv) {
       const ih = 205, data = await pdfImg(cv, CW, ih);
       if (data) { need(ih + 16); doc.saveGraphicsState(); doc.roundedRect(M, y, CW, ih, 12, 12, null); doc.clip(); doc.discardPath(); doc.addImage(data, 'JPEG', M, y, CW, ih); doc.restoreGraphicsState(); stroke(LN); doc.roundedRect(M, y, CW, ih, 12, 12, 'S'); y += ih + 14; }
@@ -1216,6 +1229,7 @@ async function pdfBuild(items, o) {
     }
   }
   // Mục lục
+  setK(1);
   if (nToc) {
     for (let p = 0; p < nToc; p++) {
       doc.setPage(p + 1); y = TOP; if (!p) { fill(ACC); doc.roundedRect(M, y, 34, 3.5, 1.7, 1.7, 'F'); y += 20; font(1, 25, INK); doc.text('Mục lục', M, y + 18); y += 50; }
@@ -1224,8 +1238,9 @@ async function pdfBuild(items, o) {
   }
   // Chân trang
   const N = doc.getNumberOfPages(), today = T(fmtDay(Date.now()));
-  for (let i = 1; i <= N; i++) { doc.setPage(i); stroke(LN); doc.line(M, H - 44, W - M, H - 44); font(1, 8, ACC); doc.text('Ví công thức', M, H - 30); font(0, 8, MUT); doc.text('recipebook.bube-shop.com', M + 62, H - 30); doc.text('Xuất ngày ' + today, W / 2 + 40, H - 30, { align: 'center' }); doc.text(`Trang ${i} / ${N}`, W - M, H - 30, { align: 'right' }); }
+  for (let i = 1; i <= N; i++) { doc.setPage(i); if (scaled.has(i)) doc.restoreGraphicsState(); stroke(LN); doc.line(M, H - 44, W - M, H - 44); font(1, 8, ACC); doc.text('Ví công thức', M, H - 30); font(0, 8, MUT); doc.text('recipebook.bube-shop.com', M + 62, H - 30); doc.text('Xuất ngày ' + today, W / 2 + 40, H - 30, { align: 'center' }); doc.text(`Trang ${i} / ${N}`, W - M, H - 30, { align: 'right' }); }
   doc.setProperties({ title: items.length === 1 ? T(items[0].r.name) : 'Ví công thức', creator: 'Ví công thức' });
+  pdfBuild.lastPages = N; pdfBuild.tooLong = tooLong;
   return doc.output('blob');
 }
 const pdfName = items => (new Set(items.map(x => x.r.id)).size === 1 ? items[0].r.name : new Set(items.map(x => x.r.id)).size + ' công thức').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + ' - Ví công thức.pdf';
@@ -1264,9 +1279,9 @@ function pdfOpen(multi) {
       const v = !multi && f.id === fid(x) ? (x.versions.find(y => y.id === sel) || mainOf(x, f.id)) : mainOf(x, f.id); if (v) items.push({ r: x, v });
     }));
     if (!items.length) return toast('Chọn ít nhất một công thức');
-    if (!PDF_OPTS.some(([k]) => PDFP[k])) return toast('Chọn ít nhất một mục');
+    if (!PDF_OPTS.some(([k]) => k !== 'fit' && PDFP[k])) return toast('Chọn ít nhất một mục');
     const b = $('#pdfGo'); b.disabled = true; b.textContent = 'Đang tạo…';
-    try { pdfDeliver(await pdfBuild(items, PDFP), pdfName(items)); }
+    try { const blob = await pdfBuild(items, PDFP), tl = pdfBuild.tooLong || []; pdfDeliver(blob, pdfName(items)); if (PDFP.fit && tl.length) toast('Đã tạo PDF. Món dài hơn 1 trang nên in nhiều trang: ' + tl.join(', ')); }
     catch (e) { b.disabled = false; b.textContent = 'Xuất'; toast(e.message || 'Chưa tạo được PDF'); }
   };
 }
