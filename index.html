@@ -1197,7 +1197,7 @@ async function pdfBuild(items, o) {
   doc.setProperties({ title: items.length === 1 ? T(items[0].r.name) : 'Ví công thức', creator: 'Ví công thức' });
   return doc.output('blob');
 }
-const pdfName = items => (items.length === 1 ? items[0].r.name : items.length + ' công thức').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + ' - Ví công thức.pdf';
+const pdfName = items => (new Set(items.map(x => x.r.id)).size === 1 ? items[0].r.name : new Set(items.map(x => x.r.id)).size + ' công thức').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + ' - Ví công thức.pdf';
 function pdfDeliver(blob, name) {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
@@ -1212,18 +1212,25 @@ function pdfDeliver(blob, name) {
 function pdfOpen(multi) {
   const r = cur(), list = multi ? S.recipes.filter(x => !x.archived && x.versions.length).sort((a, b) => b.updatedAt - a.updatedAt) : [r];
   if (!list.length || (!multi && !r?.versions.length)) return toast('Chưa có công thức để xuất');
-  const vs = multi ? '' : [...vOf(r)].filter(v => !v.archived).sort((a, b) => b.no - a.no), cv = multi ? null : viewedV(r), fm = multi ? [] : formsOf(r);
+  const vs = multi ? '' : [...vOf(r)].filter(v => !v.archived).sort((a, b) => b.no - a.no), cv = multi ? null : viewedV(r);
+  /* Món nhiều công thức (tab): mặc định xuất hết, bỏ tick công thức nào thì không xuất công thức đó */
+  const fchk = x => { const fs = formsOf(x); return fs.length > 1 ? `<div class="pdff" style="margin:2px 0 6px 24px">${fs.map(f => `<label class="sm" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fk="${x.id}|${esc(f.id)}" checked> <span>${esc(f.name)}</span></label>`).join('')}</div>` : ''; };
   modal(`<h2>Xuất PDF</h2>
-    ${multi ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pdfAll" checked><b>Tất cả (${list.length})</b></label><div class="pdfl">${list.map(x => `<label class="sm"><input type="checkbox" data-pid="${x.id}" checked> <span>${esc(x.name)}</span></label>`).join('')}</div>` : ''}
+    ${multi ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pdfAll" checked><b>Tất cả (${list.length})</b></label><div class="pdfl">${list.map(x => `<label class="sm"><input type="checkbox" data-pid="${x.id}" checked> <span>${esc(x.name)}</span></label>${fchk(x)}`).join('')}</div>` : (formsOf(r).length > 1 ? `<div class="sm" style="margin-bottom:6px"><b>Công thức của món (${formsOf(r).length})</b></div>${fchk(r).replace('margin:2px 0 6px 24px', 'margin:0 0 6px')}` : '')}
     <div class="pdfo">${PDF_OPTS.map(([k, l]) => `<label class="sm"><input type="checkbox" data-o="${k}"${PDFP[k] ? ' checked' : ''}> ${l}</label>`).join('')}</div>
-    ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${isMain(r, v) ? ' · đang dùng' : ''}</option>`).join('')}</select>${fm.length > 1 ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pdfForms"> <span>Xuất cả ${fm.length} công thức của món (mỗi công thức một bản đang dùng)</span></label>` : ''}`}
+    ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản${formsOf(r).length > 1 ? ' của “' + esc(formName(r, fid(r))) + '” (công thức khác dùng bản đang dùng)' : ''}</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${isMain(r, v) ? ' · đang dùng' : ''}</option>`).join('')}</select>`}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" id="pdfGo">Xuất</button></div>`);
-  const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => c.checked = all.checked);
+  const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => { c.checked = all.checked; c.dispatchEvent(new Event('change')); });
+  document.querySelectorAll('[data-pid]').forEach(c => c.addEventListener('change', () => document.querySelectorAll(`[data-fk^="${c.dataset.pid}|"]`).forEach(f => { f.checked = c.checked; })));
   $('#pdfGo').onclick = async () => {
     document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); try { localStorage.setItem('rn-pdf', JSON.stringify(PDFP)); } catch (e) {}
     const ids = multi ? [...document.querySelectorAll('[data-pid]:checked')].map(c => c.dataset.pid) : [r.id];
-    let items = list.filter(x => ids.includes(x.id)).map(x => ({ r: x, v: multi ? mainV(x) : (x.versions.find(v => v.id === $('#pdfVer').value) || mainV(x)) }));
-    if (!multi && $('#pdfForms')?.checked) items = formsOf(r).map(f => ({ r, v: f.id === fid(r) ? items[0].v : mainOf(r, f.id) })).filter(x => x.v);
+    const off = new Set([...document.querySelectorAll('[data-fk]:not(:checked)')].map(c => c.dataset.fk));
+    const sel = $('#pdfVer')?.value, items = [];
+    list.filter(x => ids.includes(x.id)).forEach(x => formsOf(x).forEach(f => {
+      if (formsOf(x).length > 1 && off.has(x.id + '|' + f.id)) return;
+      const v = !multi && f.id === fid(x) ? (x.versions.find(y => y.id === sel) || mainOf(x, f.id)) : mainOf(x, f.id); if (v) items.push({ r: x, v });
+    }));
     if (!items.length) return toast('Chọn ít nhất một công thức');
     if (!PDF_OPTS.some(([k]) => PDFP[k])) return toast('Chọn ít nhất một mục');
     const b = $('#pdfGo'); b.disabled = true; b.textContent = 'Đang tạo…';
