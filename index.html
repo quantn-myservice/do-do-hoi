@@ -77,6 +77,11 @@ textarea{resize:vertical;min-height:90px}
 .tabs{display:flex;gap:2px;margin-top:12px;border-bottom:2px solid var(--line);overflow:auto}
 .tabs button{border:0;background:none;padding:10px 16px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
 .tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.ftabs{display:flex;gap:6px;overflow:auto;margin:0 0 12px;padding-bottom:2px}
+.ftabs button{flex:none;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+.ftabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.ftabs button.add{border-style:dashed;font-weight:500}
+.ftabs button:disabled{opacity:.55}
 .body{padding:20px 22px 60px;max-width:1000px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
 table{border-collapse:collapse;width:100%}
@@ -491,15 +496,29 @@ const store = {
 const DEF_MODEL = 'openai/gpt-4o-mini';
 const AI_NAME = 'Recipebook AI';
 let S = { recipes: [], prices: {}, materials: [], meta: { lastExport: 0, created: Date.now() } };
-let ST = (() => { const d = { apiKey: '', model: DEF_MODEL, web: true, about: 'Tôi làm đồ ăn / bánh tại nhà để bán và muốn cải tiến công thức.' }; try { return Object.assign(d, JSON.parse(localStorage.getItem('rn-settings') || '{}')); } catch (e) { return d; } })();
+let ST = (() => { const d = { apiKey: '', model: DEF_MODEL, web: false, about: 'Tôi làm đồ ăn / bánh tại nhà để bán và muốn cải tiến công thức.' }; try { return Object.assign(d, JSON.parse(localStorage.getItem('rn-settings') || '{}')); } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem('rn-settings', JSON.stringify(ST)); } catch (e) {} };
-const UI = { page: 'recipes', mq: '', att: [], bar: null, barTxt: '', barAtt: [], sel: null, tab: 'view', filter: 'active', q: '', viewVer: null, editing: false, scale: 1, showArch: false, cmpA: null, cmpB: null, models: null, busy: false, abort: null, gOpen: {}, allVers: false, mobile: false, fileOK: null, saveErr: false, ag: { open: false, busy: false, att: [], abort: null }, imgBusy: {}, imgMsg: {} };
+const UI = { form: {}, page: 'recipes', mq: '', att: [], bar: null, barTxt: '', barAtt: [], sel: null, tab: 'view', filter: 'active', q: '', viewVer: null, editing: false, scale: 1, showArch: false, cmpA: null, cmpB: null, models: null, busy: false, abort: null, gOpen: {}, allVers: false, mobile: false, fileOK: null, saveErr: false, ag: { open: false, busy: false, att: [], abort: null }, imgBusy: {}, imgMsg: {} };
 
 const R = id => S.recipes.find(r => r.id === id);
 const cur = () => R(UI.sel);
 const verById = (r, id) => r.versions.find(v => v.id === id);
-const mainV = r => r.versions.find(v => v.id === r.mainId) || [...r.versions].reverse().find(v => !v.archived) || r.versions[r.versions.length - 1];
-const viewedV = r => verById(r, UI.viewVer) || mainV(r);
+/* Một món có thể có nhiều công thức (tab). Phiên bản thuộc công thức nào qua v.form; không có v.form = công thức đầu tiên (dữ liệu cũ). */
+const FORM0 = 'Công thức 1';
+function formsOf(r) {
+  const base = (r.forms && r.forms.length) ? r.forms.filter(f => r.versions.some(v => (v.form || '') === f.id) || r.draft?.form === f.id) : [];
+  const out = base.length ? base.slice() : [{ id: '', name: FORM0 }];
+  r.versions.forEach(v => { const f = v.form || ''; if (!out.some(x => x.id === f)) out.push({ id: f, name: 'Công thức ' + (out.length + 1) }); });
+  return out;
+}
+const fid = r => { const f = UI.form && UI.form[r.id], fs = formsOf(r); return fs.some(x => x.id === f) ? f : fs[0].id; };
+const formName = (r, f) => (formsOf(r).find(x => x.id === f) || {}).name || FORM0;
+const vOf = (r, f = fid(r)) => r.versions.filter(v => (v.form || '') === f);
+const mainOf = (r, f) => { const first = formsOf(r)[0].id, id = f === first ? r.mainId : (r.mains || {})[f], vs = vOf(r, f); return vs.find(v => v.id === id) || [...vs].reverse().find(v => !v.archived) || vs[vs.length - 1]; };
+const mainV = (r, f) => mainOf(r, f ?? formsOf(r)[0].id);
+const isMain = (r, v) => mainOf(r, v.form || '')?.id === v.id;
+function setMainOf(r, v) { const f = v.form || ''; if (f === formsOf(r)[0].id) r.mainId = v.id; else (r.mains = r.mains || {})[f] = v.id; }
+const viewedV = r => { const x = verById(r, UI.viewVer); return x && (x.form || '') === fid(r) ? x : mainOf(r, fid(r)); };
 
 const STAMP = new Map();
 function stampInit() { STAMP.clear(); S.recipes.forEach(r => { STAMP.set('r' + r.id, r.updatedAt || 0); r.versions.forEach(v => STAMP.set('v' + v.id, 1)); }); S.materials.forEach(m => STAMP.set('m' + m.id, m.updatedAt || 0)); }
@@ -605,9 +624,11 @@ function draftFrom(v) {
     ings: v.ings.map(i => ({ id: i.id || uid(), name: i.name, qty: fmtIn(parseQty(i.qty)), unit: i.unit || '', price: fmtIn(parseQty(i.price)), note: i.note || '' })).concat([blankIng()]) };
 }
 function draftToVersion(r, d) {
-  const v = { id: uid(), no: Math.max(0, ...r.versions.map(x => x.no)) + 1, createdAt: Date.now(), archived: false,
+  const bv = d.fromId ? verById(r, d.fromId) : null, form = bv ? (bv.form || '') : (d.form ?? fid(r));
+  const v = { id: uid(), no: Math.max(0, ...vOf(r, form).map(x => x.no)) + 1, createdAt: Date.now(), archived: false,
     yield: { qty: parseQty(d.yq), unit: d.yu.trim() }, sources: d.sources || [], steps: d.steps.trim(), notes: d.notes.trim(), baseId: d.baseId || null, changeNote: '', pins: [],
     ings: d.ings.filter(i => i.name.trim() || i.qty.trim()).map(i => ({ id: i.id, name: i.name.trim(), qty: parseQty(i.qty), unit: i.unit.trim(), price: parseQty(i.price), note: i.note.trim() })) };
+  if (form) v.form = form;
   const pv = cleanProv(d.prov, d.ings); if (pv) v.prov = pv; return v;
 }
 /* Phần khác mà compareVersions chưa đếm: giá nhập tay, ghi chú dòng, nguyên liệu gốc, nguồn */
@@ -625,12 +646,11 @@ function commitDraft() {
     r.draft = null; r.updatedAt = Date.now(); UI.editing = false; UI.tab = 'view'; save(); render(); return toast('Đã lưu');
   }
   v.changeNote = d.changeNote.trim() || (prev ? autoNote(prev, v) : 'Bản đầu tiên');
-  r.versions.push(v); r.mainId = v.id; r.draft = null; r.updatedAt = Date.now();
+  r.versions.push(v); setMainOf(r, v); r.draft = null; r.updatedAt = Date.now();
   UI.viewVer = v.id; UI.editing = false; UI.tab = 'view'; save(); render(); toast(`Đã lưu phiên bản v${v.no}`); ensureMaterials(r, v).catch(() => {});
 }
 function selectRecipe(id) {
   subClose(); UI.sub = null; UI.sel = id; UI.page = 'recipes'; UI.bar = null; UI.barTxt = ''; UI.barAtt = []; const r = cur(); UI.tab = 'view'; UI.viewVer = null; UI.editing = false; UI.scale = 1; UI.cmpA = UI.cmpB = null; UI.drawer = false; render();
-  if (r && r.versions.length && !(r.images || []).length && !r.imgTried && ST.apiKey && ST.web !== false && !RO()) { r.imgTried = true; save(); findImages(r); }
 }
 
 /* ============ Hiển thị ============ */
@@ -690,16 +710,21 @@ function bannerHtml() {
   if (UI.fileOK === 'prompt') out.push(`<div class="banner">Tự động sao lưu đang tạm dừng - bấm để bật lại.<button class="btn sm" data-act="fileGrant">Bật lại</button></div>`);
   return out.join('');
 }
+function formBar(r) {
+  const fs = formsOf(r), cf = fid(r), ro = RO(), ed = UI.editing, canAdd = !ro && !ed && UI.tab === 'view';
+  if (fs.length < 2 && !canAdd) return '';
+  return `<div class="ftabs">${fs.length > 1 ? fs.map(f => `<button class="${f.id === cf ? 'on' : ''}" data-act="formSel" data-id="${esc(f.id)}"${ed ? ' disabled' : ''}>${esc(f.name)}</button>`).join('') : ''}${canAdd ? `<button class="add" data-act="formAdd">＋ ${fs.length > 1 ? 'Thêm' : 'Công thức khác'}</button>` : ''}${fs.length > 1 && !ro && !ed ? `<button class="add" data-act="formMenu" aria-label="Quản lý công thức" title="Đổi tên, xoá, di chuyển">⋯</button>` : ''}</div>`;
+}
 function renderMain() {
   const m = $('#main'); if (!m) return; const sc = m.scrollTop; const r = cur();
   if (UI.page === 'materials') { m.innerHTML = bannerHtml() + matPageHtml(); m.scrollTop = sc; return; }
   if (UI.page === 'cats') { m.innerHTML = bannerHtml() + catsPageHtml(); m.scrollTop = sc; return; }
   if (!r) { m.innerHTML = bannerHtml() + listPageHtml(); m.scrollTop = sc; return; }
-  const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${r.versions.filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi đáp']];
-  m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
+  const v = viewedV(r), tabs = [['view', '📖', 'Công thức'], ['vers', '🕘', `Phiên bản (${vOf(r).filter(x => !x.archived).length})`], ['cmp', '⚖', 'So sánh'], ['ai', '✨', 'Hỏi đáp']];
+  m.innerHTML = bannerHtml() + `<div class="head"><div class="row hrow"><button class="btn sm back" data-act="back" aria-label="Về danh sách">←</button><div class="sp ttl"><h2>${r.fav ? '★ ' : ''}${esc(r.name)}</h2><div class="xs mut">${[v && !UI.editing ? fmtDay(v.createdAt) : '', r.category, v && !UI.editing ? 'v' + v.no + (isMain(r, v) ? '' : ' (bản cũ)') : '', ...r.tags.map(t => '#' + t)].filter(Boolean).map(esc).join(' · ')}</div></div>
       <span class="row">${UI.tab === 'view' && !UI.editing && v && !RO() ? `<button class="btn sm ico pri" data-act="barOpen" data-id="edit" aria-label="Sửa nhanh" title="Sửa nhanh">✨</button><button class="btn sm ico" data-act="edit" aria-label="Sửa tay" title="Sửa tay">✏</button>` : ''}${UI.tab === 'view' && !UI.editing && v ? `<button class="btn sm ico" data-act="pdf" aria-label="Xuất PDF" title="Xuất PDF">${icoSvg('download')}</button>` : ''}<button class="btn sm ico" data-act="moreMenu" aria-label="Thêm" title="Thêm">⋯</button></span></div>
       <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${UI.tab === k ? 'on' : ''}" data-act="tab" data-id="${k}"><span class="ti">${ic}</span>${l}</button>`).join('')}</div></div>
-    <div class="body" id="body">${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
+    <div class="body" id="body">${UI.tab !== 'ai' ? formBar(r) : ''}${UI.tab === 'view' ? (UI.editing ? editorHtml(r) : viewHtml(r, v)) : UI.tab === 'vers' ? versHtml(r) : UI.tab === 'cmp' ? cmpHtml(r) : aiHtml(r)}</div>`;
   m.scrollTop = sc;
   if (UI.tab === 'view' && UI.editing) updateEdTotals();
   if (UI.tab === 'ai') scrollChat(true);
@@ -781,19 +806,19 @@ function updateEdTotals() {
   const e = $('#edTotals'); if (e) e.innerHTML = `Tổng khối lượng: <b>${st.tot ? '≈ ' + fmtTot(st.tot) : '-'}</b>${st.hasCost ? ` · Chi phí nguyên liệu: <b>${fmtMoney(st.cost)}</b>${yq ? ` · mỗi ${esc(d.yu || 'phần')}: <b>${fmtMoney(st.cost / yq)}</b>` : ''}` : ''}`;
 }
 function versHtml(r) {
-  const list = [...r.versions].sort((a, b) => b.no - a.no).filter(v => UI.showArch || !v.archived);
-  if (!r.versions.length) return `<div class="card empty">Chưa có phiên bản nào</div>`;
-  const hidden = r.versions.filter(v => v.archived).length;
+  const vl = vOf(r), list = [...vl].sort((a, b) => b.no - a.no).filter(v => UI.showArch || !v.archived);
+  if (!vl.length) return `<div class="card empty">Chưa có phiên bản nào</div>`;
+  const hidden = vl.filter(v => v.archived).length;
   return list.map(v => {
-    const st = stats(v.ings), idx = r.versions.indexOf(v), prev = [...r.versions].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0];
-    return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${v.id === r.mainId ? '<span class="tag main">Đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
+    const st = stats(v.ings), idx = vl.indexOf(v), prev = [...vl].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0];
+    return `<div class="card vcard ${v.archived ? 'arch' : ''}"><div class="vno">v${v.no}</div><div class="sp"><div class="row"><b>${fmtDate(v.createdAt)}</b>${isMain(r, v) ? '<span class="tag main">Đang dùng</span>' : ''}${v.archived ? '<span class="tag warn">Đã lưu trữ</span>' : ''}</div>
       <div class="sm vnote" data-act="editNote" data-id="${v.id}" title="Sửa ghi chú">${v.changeNote ? esc(v.changeNote) : '<span class="mut">Thêm ghi chú</span>'}</div>
       <div class="xs mut">${v.ings.length} nguyên liệu${st.tot ? ' · ≈ ' + fmtTot(st.tot) : ''}${st.hasCost ? ' · ' + fmtMoney(st.cost) : ''}${(v.pins || []).length ? ' · 📌 ' + v.pins.length + ' ghi chú' : ''}${v.by ? ' · Sửa bởi ' + esc(v.by) : ''}</div>
-      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">So v${prev.no}</button>` : ''}${v.id !== r.mainId ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Sửa từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}" title="Lưu trữ / Khôi phục" aria-label="Lưu trữ / Khôi phục">${v.archived ? '↩' : '📦'}</button>` : ''}</div></div></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openVer" data-id="${v.id}">Xem</button>${prev ? `<button class="btn sm" data-act="cmpPrev" data-id="${v.id}">So v${prev.no}</button>` : ''}${!isMain(r, v) ? `<button class="btn sm" data-act="setMain" data-id="${v.id}">★ Bản chính</button>` : ''}<button class="btn sm" data-act="editFrom" data-id="${v.id}">✏ Sửa từ bản này</button>${v.id !== r.mainId ? `<button class="btn sm" data-act="archVer" data-id="${v.id}" title="Lưu trữ / Khôi phục" aria-label="Lưu trữ / Khôi phục">${v.archived ? '↩' : '📦'}</button>` : ''}</div></div></div>`;
   }).join('') + (hidden ? `<button class="btn sm" data-act="toggleArch">${UI.showArch ? 'Ẩn' : 'Hiện'} ${hidden} bản đã lưu trữ</button>` : '');
 }
 function cmpHtml(r) {
-  const vs = [...r.versions].sort((a, b) => b.no - a.no);
+  const vs = [...vOf(r)].sort((a, b) => b.no - a.no);
   if (vs.length < 2) return `<div class="card empty">Cần ít nhất 2 phiên bản để so sánh</div>`;
   if (!verById(r, UI.cmpB)) UI.cmpB = vs[0].id; if (!verById(r, UI.cmpA) || UI.cmpA === UI.cmpB) UI.cmpA = (vs.find(v => v.id !== UI.cmpB) || vs[1]).id;
   const A = verById(r, UI.cmpA), B = verById(r, UI.cmpB), d = compareVersions(A, B);
@@ -850,14 +875,14 @@ function versionText(r, v, withPct = true) {
 }
 function buildMessages(r, extra) {
   const v = viewedV(r);
-  const hist = [...r.versions].sort((a, b) => a.no - b.no).map(x => `v${x.no} (${fmtDay(x.createdAt)}): ${x.changeNote || ''}${x.id === r.mainId ? ' [đang dùng]' : ''}`).join('\n');
+  const hist = [...vOf(r)].sort((a, b) => a.no - b.no).map(x => `v${x.no} (${fmtDay(x.createdAt)}): ${x.changeNote || ''}${isMain(r, x) ? ' [đang dùng]' : ''}`).join('\n');
   let sys = `Bạn là chuyên gia phát triển công thức ẩm thực / làm bánh / đồ uống, giúp một người làm bếp tại nhà cải tiến công thức của họ.
 Quy tắc: trả lời bằng tiếng Việt, đơn giản, dễ hiểu, không dùng thuật ngữ khó mà không giải thích. Luôn đưa số liệu cụ thể (gam, ml, %, nhiệt độ, thời gian). Dựa vào dữ liệu công thức bên dưới, không bịa thêm nguyên liệu mà người dùng không có. Nếu không chắc, nói rõ là không chắc. Lưu ý an toàn thực phẩm khi cần. Trình bày gọn, dùng gạch đầu dòng hoặc bảng khi hợp lý.
 ${ST.about ? 'Thông tin về người dùng: ' + ST.about + '\n' : ''}
 === CÔNG THỨC: ${r.name}${r.category ? ' (' + r.category + ')' : ''} ===
 Lịch sử các phiên bản:\n${hist || '(chưa có)'}\n
 Phiên bản người dùng đang xem:\n${v ? versionText(r, v) : '(chưa có nội dung)'}`;
-  if (UI.allVers) sys += '\n\n=== TẤT CẢ PHIÊN BẢN ===\n' + [...r.versions].sort((a, b) => a.no - b.no).map(x => versionText(r, x)).join('\n\n');
+  if (UI.allVers) sys += '\n\n=== TẤT CẢ PHIÊN BẢN ===\n' + [...vOf(r)].sort((a, b) => a.no - b.no).map(x => versionText(r, x)).join('\n\n');
   if (extra) sys += '\n\n' + extra;
   const msgs = r.chat.filter(m => !m.error && m.content && !m.streaming).slice(-16).map(m => ({ role: m.role, content: m.content }));
   return [{ role: 'system', content: sys }, ...msgs];
@@ -1084,7 +1109,7 @@ async function pdfBuild(items, o) {
     curName = r.name; y += 2;
     // Dải thông tin
     if (o.info) {
-      const cells = [['NHÓM', r.category || 'Chưa phân nhóm'], ['SẢN LƯỢNG', yq ? fmtQty(yq) + ' ' + un : ''], ['PHIÊN BẢN', 'v' + v.no + (v.id === r.mainId ? '' : ' (bản cũ)')], ['NGÀY', fmtDay(v.createdAt)]].filter(c => c[1]);
+      const cells = [['NHÓM', r.category || 'Chưa phân nhóm'], ['SẢN LƯỢNG', yq ? fmtQty(yq) + ' ' + un : ''], ...(formsOf(r).length > 1 ? [['CÔNG THỨC', formName(r, v.form || '')]] : []), ['PHIÊN BẢN', 'v' + v.no + (isMain(r, v) ? '' : ' (bản cũ)')], ['NGÀY', fmtDay(v.createdAt)]].filter(c => c[1]);
       if (cells.length) {
         const h = 46, cw = CW / cells.length; need(h + 14); fill(BEI); stroke(LN); doc.roundedRect(M, y, CW, h, 8, 8, 'FD');
         cells.forEach((c, i) => { const x = M + i * cw + 14; font(1, 7, MUT); doc.text(T(c[0]), x, y + 17, { charSpace: .6 }); font(1, 11, INK); doc.text(wrap(c[1], cw - 22)[0], x, y + 33); if (i) { stroke(LN); doc.line(M + i * cw, y + 10, M + i * cw, y + h - 10); } });
@@ -1146,11 +1171,11 @@ async function pdfBuild(items, o) {
     }
     // Lịch sử
     if (o.hist) {
-      const vs = [...r.versions].filter(x => !x.archived).sort((a, b) => b.no - a.no);
+      const vs = [...vOf(r, v.form || '')].filter(x => !x.archived).sort((a, b) => b.no - a.no);
       if (vs.length) {
         h2('Lịch sử phiên bản');
         vs.forEach(x => {
-          const prev = r.versions.filter(p => p.no < x.no && !p.archived).sort((a, b) => b.no - a.no)[0], cm = prev ? compareVersions(prev, x) : null;
+          const prev = vOf(r, v.form || '').filter(p => p.no < x.no && !p.archived).sort((a, b) => b.no - a.no)[0], cm = prev ? compareVersions(prev, x) : null;
           const txt = [x.changeNote, cm ? (cm.changed ? `Đổi ${cm.ing.filter(i => i.st !== 'same').length} nguyên liệu, ${cm.steps.filter(s => s.t !== 'same').length} bước` + (cm.yieldChg ? ', sản lượng' : '') : 'Không đổi so với bản trước') : ''].filter(Boolean).join(' · ');
           font(0, 9.5, INK); const ls = wrap(txt || '-', CW - 130), rh = Math.max(1, ls.length) * 13 + 9; need(rh);
           font(1, 10, ACC); doc.text('v' + x.no, M + 4, y + 11); font(0, 9.5, MUT); doc.text(T(fmtDay(x.createdAt)), M + 40, y + 11);
@@ -1187,17 +1212,18 @@ function pdfDeliver(blob, name) {
 function pdfOpen(multi) {
   const r = cur(), list = multi ? S.recipes.filter(x => !x.archived && x.versions.length).sort((a, b) => b.updatedAt - a.updatedAt) : [r];
   if (!list.length || (!multi && !r?.versions.length)) return toast('Chưa có công thức để xuất');
-  const vs = multi ? '' : [...r.versions].filter(v => !v.archived).sort((a, b) => b.no - a.no), cv = multi ? null : viewedV(r);
+  const vs = multi ? '' : [...vOf(r)].filter(v => !v.archived).sort((a, b) => b.no - a.no), cv = multi ? null : viewedV(r), fm = multi ? [] : formsOf(r);
   modal(`<h2>Xuất PDF</h2>
     ${multi ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pdfAll" checked><b>Tất cả (${list.length})</b></label><div class="pdfl">${list.map(x => `<label class="sm"><input type="checkbox" data-pid="${x.id}" checked> <span>${esc(x.name)}</span></label>`).join('')}</div>` : ''}
     <div class="pdfo">${PDF_OPTS.map(([k, l]) => `<label class="sm"><input type="checkbox" data-o="${k}"${PDFP[k] ? ' checked' : ''}> ${l}</label>`).join('')}</div>
-    ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${v.id === r.mainId ? ' · đang dùng' : ''}</option>`).join('')}</select>`}
+    ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${isMain(r, v) ? ' · đang dùng' : ''}</option>`).join('')}</select>${fm.length > 1 ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pdfForms"> <span>Xuất cả ${fm.length} công thức của món (mỗi công thức một bản đang dùng)</span></label>` : ''}`}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" id="pdfGo">Xuất</button></div>`);
   const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => c.checked = all.checked);
   $('#pdfGo').onclick = async () => {
     document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); try { localStorage.setItem('rn-pdf', JSON.stringify(PDFP)); } catch (e) {}
     const ids = multi ? [...document.querySelectorAll('[data-pid]:checked')].map(c => c.dataset.pid) : [r.id];
-    const items = list.filter(x => ids.includes(x.id)).map(x => ({ r: x, v: multi ? mainV(x) : (x.versions.find(v => v.id === $('#pdfVer').value) || mainV(x)) }));
+    let items = list.filter(x => ids.includes(x.id)).map(x => ({ r: x, v: multi ? mainV(x) : (x.versions.find(v => v.id === $('#pdfVer').value) || mainV(x)) }));
+    if (!multi && $('#pdfForms')?.checked) items = formsOf(r).map(f => ({ r, v: f.id === fid(r) ? items[0].v : mainOf(r, f.id) })).filter(x => x.v);
     if (!items.length) return toast('Chọn ít nhất một công thức');
     if (!PDF_OPTS.some(([k]) => PDFP[k])) return toast('Chọn ít nhất một mục');
     const b = $('#pdfGo'); b.disabled = true; b.textContent = 'Đang tạo…';
@@ -1447,8 +1473,9 @@ function addMatFor(name, unit) {
 }
 
 /* ============ Công thức mới: AI đọc chữ / ảnh / PDF ============ */
-const EXTRACT_PROMPT = `Bạn là bộ XỬ LÝ DỮ LIỆU của ${AI_NAME}. Người dùng đưa công thức dưới dạng bất kỳ: chữ gõ lộn xộn hay viết tắt, ảnh chụp (sách, giấy viết tay, màn hình), PDF hoặc tệp. Nhiệm vụ DUY NHẤT: bóc tách đúng những gì CÓ TRONG NGUỒN thành JSON. TUYỆT ĐỐI không bịa, không bổ sung, không suy đoán, không tra cứu. CHỈ trả JSON, không giải thích.
-Mẫu: {"recipes":[{"name":"tên sản phẩm","category":"nhóm món hoặc rỗng","yield":{"qty":số hoặc null,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"g|ml|quả|muỗng canh…","note":""}],"steps":["bước 1","bước 2"],"notes":"","extra":["đoạn thông tin liên quan chưa xếp vào trường nào"],"dropped":["đoạn hoàn toàn không liên quan đã bỏ"],"missing":["steps","notes","yield","category","ingredients","ingredient_qty:<tên nguyên liệu>"]}]}
+const EXTRACT_PROMPT = `Bạn là bộ XỬ LÝ DỮ LIỆU của ${AI_NAME}. Người dùng đưa công thức dưới dạng bất kỳ: chữ gõ lộn xộn hay viết tắt, ảnh chụp (sách, giấy viết tay, màn hình), PDF hoặc tệp. Nhiệm vụ DUY NHẤT: bóc tách đúng những gì CÓ TRONG NGUỒN thành JSON. Nguồn không ghi giá thì KHÔNG có giá (không có trường giá); không ước tính, không tra cứu, không thêm nguyên liệu / bước / số liệu nào nguồn không viết. TUYỆT ĐỐI không bịa, không bổ sung, không suy đoán, không tra cứu. CHỈ trả JSON, không giải thích.
+Một món có thể có NHIỀU công thức khác nhau trong nguồn (vd \"Công thức 1\", \"Cách 2\", \"Bản có cacao\"): khi đó trả mỗi công thức là MỘT phần tử riêng, cùng \"name\", và đặt \"variant\" là tên gọi công thức đó trong nguồn (không có tên thì \"Công thức 1\", \"Công thức 2\"…). Chỉ tách khi nguồn thật sự có nhiều công thức; một công thức thì để variant rỗng.
+Mẫu: {"recipes":[{"name":"tên sản phẩm","variant":"","category":"nhóm món hoặc rỗng","yield":{"qty":số hoặc null,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"g|ml|quả|muỗng canh…","note":""}],"steps":["bước 1","bước 2"],"notes":"","extra":["đoạn thông tin liên quan chưa xếp vào trường nào"],"dropped":["đoạn hoàn toàn không liên quan đã bỏ"],"missing":["steps","notes","yield","category","ingredients","ingredient_qty:<tên nguyên liệu>"]}]}
 Quy tắc:
 - Nguyên liệu: giữ đúng số lượng và đơn vị đã ghi (đổi phân số thành số thập phân; 1 lạng = 100 g; chén, muỗng giữ nguyên). Không ghi số lượng thì qty = null, KHÔNG tự đặt. Tên viết gọn, thống nhất (vd "trứng gà", "bột mì số 11"). Sửa lỗi chính tả rõ ràng.
 - steps: mảng các DÒNG đúng cấu trúc nguồn. Giữ số thứ tự người dùng đã ghi (viết \"1. …\"), giữ gạch đầu dòng, giữ tiêu đề từng phần (vd \"Phần nhân:\", \"Làm vỏ:\") thành một phần tử riêng, chỗ nguồn cách dòng / ngắt đoạn thì chèn phần tử rỗng \"\". Nguồn không đánh số thì KHÔNG tự đánh số, mỗi đoạn một phần tử. Chỉ được: tách dòng, sửa lỗi chính tả hiển nhiên, thống nhất thuật ngữ rõ ràng. KHÔNG diễn đạt lại, rút gọn, thêm hay bớt ý, đổi thứ tự, thêm nhiệt độ / thời gian mà họ không viết. Nguồn không có bước nào thì steps = [].
@@ -1460,13 +1487,6 @@ Quy tắc:
 - category và yield: chỉ điền khi nguồn nói rõ; không thì để rỗng / null.
 - missing: liệt kê mọi trường KHÔNG có trong nguồn theo đúng mẫu. Nếu nguồn chỉ có tên món (kèm mô tả): ingredients, steps, notes, yield, category đều thiếu, ingredients = [].
 - Nhiều công thức khác nhau thì tách thành nhiều phần tử. Ảnh / PDF không đọc được thì trả {"recipes":[]}.`;
-const SEARCH_PROMPT = `Bạn là bộ TÌM KIẾM DỮ LIỆU của ${AI_NAME}. Nhận một công thức (JSON: phần người dùng ĐÃ đưa) và danh sách "missing" là các trường còn thiếu. CHỈ điền các trường nằm trong missing. KHÔNG sửa, không viết lại, không nhắc lại bất kỳ trường nào đã có. Ưu tiên tìm trên web; không có nguồn thì tự soạn hợp lý. CHỈ trả JSON, chỉ gồm khoá của các trường thiếu:
-{"yield":{"qty":số,"unit":""},"category":"","ingredients":[{"name":"","qty":số,"unit":"g|ml|…","note":""}],"steps":["bước 1"],"notes":"","sources":[{"title":"tên trang","url":"link thật"}]}
-- steps: mảng các dòng, đánh số \"1. …\", \"2. …\" theo thứ tự; nếu công thức có nhiều phần (vỏ, nhân, trang trí) thì mỗi phần có một dòng tiêu đề kết thúc bằng \":\" rồi các bước đánh số riêng của phần đó; cách phần bằng một phần tử rỗng. Các bước cụ thể (có nhiệt độ, thời gian, dấu hiệu nhận biết khi đạt). notes: lỗi hay gặp và cách tránh, mẹo, cách bảo quản.
-- missing có "ingredient_qty:<tên>": trả ingredients chỉ gồm các nguyên liệu thiếu số lượng, name ĐÚNG như đã có, kèm qty và unit hợp với phần còn lại của công thức.
-- missing có "ingredients" (chỉ có tên món và mô tả): tìm 1 đến 3 công thức uy tín (trang ẩm thực, blog làm bánh…), chọn hoặc tổng hợp công thức sát mô tả nhất, chỉnh số lượng theo mô tả (số phần, độ ngọt, kích cỡ…), đơn vị ưu tiên g và ml; trả ingredients đầy đủ cùng các trường thiếu khác.
-- category: chọn đúng một tên trong danh sách nhóm đã có nếu có.
-- sources: chỉ ghi URL có thật trong kết quả tìm kiếm, tuyệt đối không bịa link. Không tìm được nguồn thì sources rỗng.`;
 const EXTRACT_LBL = { steps: 'cách làm', notes: 'ghi chú', yield: 'sản lượng', category: 'nhóm món', ingredients: 'nguyên liệu', ingredient_qty: 'số lượng nguyên liệu' };
 function extractRecipes(text) {
   const cands = [], f = String(text).match(/```(?:json)?\s*([\s\S]*?)```/i); if (f) cands.push(f[1]);
@@ -1475,39 +1495,6 @@ function extractRecipes(text) {
   return [];
 }
 /* Thiếu gì: tính bằng mã từ chính dữ liệu bóc tách, không tin hoàn toàn vào danh sách model tự khai */
-function computeMissing(o) {
-  const arr = a => (Array.isArray(a) ? a : String(a || '').split('\n')).map(x => String(x || '').trim()).filter(Boolean);
-  o.ingredients = (Array.isArray(o.ingredients) ? o.ingredients : []).filter(i => i && String(i.name || '').trim());
-  o.steps = stepLines(o.steps); o.notes = String(Array.isArray(o.notes) ? o.notes.join('\n') : (o.notes || '')).trim();
-  const m = [];
-  if (!o.ingredients.length) m.push('ingredients'); else o.ingredients.forEach(i => { if (parseQty(i.qty) == null) m.push('ingredient_qty:' + String(i.name).trim()); });
-  if (!o.steps.some(x => x.trim())) m.push('steps'); if (!o.notes) m.push('notes');
-  if (!(parseQty(o.yield?.qty) > 0)) m.push('yield'); if (!String(o.category || '').trim()) m.push('category');
-  return m;
-}
-function applyFound(o, f, cites, web) {
-  const miss = new Set((o.missing || []).map(x => x.split(':')[0])), prov = o.prov = o.prov || {}, filled = o.filled = o.filled || [];
-  const srcs = web ? mergeSources(f.sources, cites).filter(x => x.ok) : [], origin = srcs.length ? 'web' : 'ai';
-  let steps = stepLines(f.steps).filter(x => x.trim()); if (steps.length && !steps.some(x => STEP_NUM.test(x.trim()) || STEP_HEAD.test(x.trim()))) steps = steps.map((x, i) => `${i + 1}. ${x.trim().replace(/^\d+\s*[.)]\s*/, '')}`);
-  if (miss.has('steps') && steps.length) { o.steps = steps; prov.steps = origin; filled.push('steps'); }
-  const nt = String(Array.isArray(f.notes) ? f.notes.join('\n') : (f.notes || '')).trim();
-  if (miss.has('notes') && nt) { o.notes = nt; prov.notes = origin; filled.push('notes'); }
-  if (miss.has('yield') && parseQty(f.yield?.qty) > 0) { o.yield = { qty: parseQty(f.yield.qty), unit: String(f.yield.unit || '') }; prov.yield = origin; filled.push('yield'); }
-  if (miss.has('category') && String(f.category || '').trim()) { o.category = String(f.category).trim(); filled.push('category'); }
-  const fi = (Array.isArray(f.ingredients) ? f.ingredients : []).filter(i => i && String(i.name || '').trim());
-  if (miss.has('ingredients') && fi.length) { o.ingredients = fi.map(i => ({ name: String(i.name), qty: parseQty(i.qty), unit: String(i.unit || ''), note: String(i.note || '') })); o.qtyAll = origin; filled.push('ingredients'); }
-  else if (miss.has('ingredient_qty')) {
-    let n = 0; fi.forEach(x => { const t = o.ingredients.find(i => norm(i.name) === norm(x.name) && parseQty(i.qty) == null); if (t && parseQty(x.qty) != null) { t.qty = parseQty(x.qty); if (!String(t.unit || '').trim()) t.unit = String(x.unit || ''); (o.qtyProv = o.qtyProv || {})[norm(t.name)] = origin; n++; } });
-    if (n) filled.push('ingredient_qty');
-  }
-  if (srcs.length && filled.length) o.sources = joinSources(o.sources, srcs);
-}
-async function searchMissing(o, text, web) {
-  const payload = { name: o.name, category: o.category || '', yield: o.yield || null, ingredients: o.ingredients.map(i => ({ name: i.name, qty: parseQty(i.qty), unit: i.unit || '' })), steps: o.steps, notes: o.notes, missing: o.missing, request: String(text || '').slice(0, 2000) };
-  const res = await askOnce([{ role: 'system', content: SEARCH_PROMPT + catHint() }, { role: 'user', content: JSON.stringify(payload) }], web ? forceWeb() : null);
-  const f = parseObj(res.text); if (!f) return false;
-  applyFound(o, f, web ? res.cites : [], web); return true;
-}
 /* Hai kỹ năng: (1) XỬ LÝ DỮ LIỆU - chép đúng nguồn người dùng đưa, (2) TÌM KIẾM DỮ LIỆU - chỉ điền phần còn thiếu */
 const joinTxt = (a, b) => [a, b].map(x => String(x || '').trim()).filter(Boolean).join('\n');
 /* nguồn dài: cắt theo đoạn / theo ảnh rồi ghép lại, không bỏ phần đuôi */
@@ -1526,7 +1513,7 @@ function splitSource(text, atts) {
 }
 function mergeRecipeParts(list) {
   const out = [];
-  list.forEach(o => { const k = norm(o.name || ''), t = out.find(x => k && norm(x.name || '') === k);
+  list.forEach(o => { const k = norm(o.name || ''), vk = norm(o.variant || ''), t = out.find(x => k && norm(x.name || '') === k && norm(x.variant || '') === vk);
     if (!t) return out.push(o);
     t.ingredients = [...(t.ingredients || []), ...(o.ingredients || [])];
     t.steps = [...(Array.isArray(t.steps) ? t.steps : []), ...(Array.isArray(o.steps) ? o.steps : [])];
@@ -1534,7 +1521,7 @@ function mergeRecipeParts(list) {
     if (!t.category) t.category = o.category; if (!(parseQty(t.yield?.qty) > 0)) t.yield = o.yield; });
   return out;
 }
-/* Hai kỹ năng: (1) XỬ LÝ DỮ LIỆU - chép đúng, đủ nguồn người dùng đưa, (2) TÌM KIẾM DỮ LIỆU - chỉ điền phần còn thiếu */
+/* Chỉ xử lý dữ liệu người dùng đưa: chép đúng, đủ, không bịa, không tự tìm kiếm */
 async function buildFromSource(text, atts, web, say = () => {}) {
   say('Đang xử lý…');
   const parts0 = splitSource(text, atts); let list = [];
@@ -1550,17 +1537,16 @@ async function buildFromSource(text, atts, web, say = () => {}) {
     }
     list = list.concat(l);
   }
-  list = mergeRecipeParts(list);
+  list = groupVariants(mergeRecipeParts(list));
   if (!list.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
   for (const o of list) {
     const ex = (Array.isArray(o.extra) ? o.extra : [o.extra]).map(x => String(x || '').trim()).filter(Boolean);
     if (ex.length) o.notes = joinTxt(o.notes, ex.join('\n'));
+    (o.alts || []).forEach(a => { const e2 = (Array.isArray(a.extra) ? a.extra : [a.extra]).map(x => String(x || '').trim()).filter(Boolean); if (e2.length) a.notes = joinTxt(a.notes, e2.join('\n')); });
     if (o.dropped && o.dropped.length) console.info('[Recipebook] đã bỏ (không liên quan):', o.dropped);
-    o.prov = {}; o.filled = []; o.missing = computeMissing(o); const whole = o.missing.includes('ingredients');
-    if (o.missing.length) { say('Đang tìm phần còn thiếu…'); try { await searchMissing(o, text, web); } catch (e) { if (whole) throw e; } }
-    if (!o.ingredients.length) throw new Error('Chưa tạo được công thức. Thử gõ rõ hơn hoặc đổi mô hình ở “⚙ Cài đặt ' + AI_NAME + '”.');
-    const lbl = [...new Set(o.filled)].map(k => EXTRACT_LBL[k]);
-    o.changeNote = whole ? (o.sources?.length ? 'Tìm trên mạng' : `${AI_NAME} soạn`) : lbl.length ? 'Nhập từ nguồn, bổ sung: ' + lbl.join(', ') : 'Nhập từ nguồn';
+    o.prov = {};
+    if (!o.ingredients.length) throw new Error('Trong nội dung bạn gửi chưa có nguyên liệu nào, nên chưa tạo được công thức. Hãy gửi kèm nguyên liệu và định lượng.');
+    o.changeNote = 'Nhập từ nguồn';
   }
   return list;
 }
@@ -1568,6 +1554,12 @@ function cleanProv(p, ings) {
   if (!p) return undefined; const out = {}; ['steps', 'notes', 'yield'].forEach(k => { if (p[k]) out[k] = p[k]; });
   const ids = new Set((ings || []).map(i => i.id)), q = {}; Object.entries(p.qty || {}).forEach(([k, v]) => { if (v && ids.has(k)) q[k] = v; }); if (Object.keys(q).length) out.qty = q;
   return Object.keys(out).length ? out : undefined;
+}
+/* Các công thức cùng món (khác variant) gộp thành một món nhiều tab */
+function groupVariants(list) {
+  const out = [];
+  list.forEach(o => { const t = out.find(x => norm(x.name || '') === norm(o.name || '')); if (t) (t.alts = t.alts || []).push(o); else out.push(o); });
+  return out;
 }
 function recipeFromAI(o) {
   const r = newRecipeObj(String(o.name || 'Công thức mới')); r.category = catEnsure(o.category);
@@ -1578,7 +1570,14 @@ function recipeFromAI(o) {
   d.ings.forEach(i => { const q = o.qtyAll || (o.qtyProv || {})[norm(i.name)]; if (q) pv.qty[i.id] = q; });
   d.prov = pv;
   const web = o.stepsSource === 'web' || d.sources.length > 0;
-  const v = draftToVersion(r, d); v.changeNote = o.changeNote || (web ? 'Tìm trên mạng' : 'Bản đầu tiên'); r.versions.push(v); r.mainId = v.id; return r;
+  const v = draftToVersion(r, d); v.changeNote = o.changeNote || (web ? 'Tìm trên mạng' : 'Bản đầu tiên'); r.versions.push(v); r.mainId = v.id;
+  if (o.alts && o.alts.length) {
+    r.forms = [{ id: '', name: String(o.variant || '').trim() || FORM0 }]; r.mains = {};
+    o.alts.forEach((a, n) => { const f = uid(), dd = { fromId: null, form: f, sources: cleanSources(a.sources), yq: fmtIn(parseQty(a.yield?.qty)), yu: String(a.yield?.unit || ''), steps: Array.isArray(a.steps) ? a.steps.join('\n') : String(a.steps || ''), notes: String(a.notes || ''), changeNote: '', baseId: null, ings: (a.ingredients || []).map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtIn(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
+      if (!dd.ings.length) return; r.forms.push({ id: f, name: String(a.variant || '').trim() || 'Công thức ' + (n + 2) }); const vv = draftToVersion(r, dd); vv.changeNote = 'Nhập từ nguồn'; r.versions.push(vv); r.mains[f] = vv.id; });
+    if (r.forms.length < 2) { r.forms = undefined; r.mains = undefined; }
+  }
+  return r;
 }
 const fileToDataUrl = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(f); });
 function fileToImage(file) {
@@ -1634,20 +1633,16 @@ function openNewRecipe() {
   UI.att = [];
   modal(`<h2>＋ Công thức mới</h2>
     <textarea id="nTxt" class="ai-in" placeholder="Tên món và mô tả, hoặc dán công thức"></textarea>
-    <label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="nWeb" ${ST.web !== false ? 'checked' : ''} style="margin-top:4px"><span><b>Tìm trên mạng</b></span></label>
     <div class="row" style="margin:10px 0">${attBtn('nfile', false)}</div>
     <div class="row" id="nAtt"></div>
     <div class="row" style="margin-top:12px"><span class="sm" id="nMsg"></span><span class="sp"></span><button class="btn pri" id="nGo">✨ Tạo công thức</button></div>`);
-  let webTouched = false; $('#nWeb').onchange = () => { webTouched = true; };
-  $('#nTxt').addEventListener('input', () => { if (webTouched) return; const t = $('#nTxt').value; $('#nWeb').checked = ST.web !== false && !(t.length > 80 && (t.match(/\d/g) || []).length >= 4); });
   $('#nGo').onclick = async () => {
     const t = $('#nTxt').value.trim(); if (!t && !UI.att.length) return toast('Hãy gõ công thức hoặc đính kèm ảnh / PDF');
     if (!ST.apiKey) { closeModal(); toast('Cần dán khoá OpenRouter'); return openSettings(); }
     const btn = $('#nGo'), msg = $('#nMsg'); btn.disabled = true; msg.style.color = ''; msg.textContent = 'Đang xử lý…';
     try {
       const arch = UI.att.length ? archiveAtts(UI.att.slice()) : null;
-      const web = $('#nWeb').checked;
-      const list = await buildFromSource(t, UI.att, web, x => { msg.textContent = x; });
+      const list = await buildFromSource(t, UI.att, false, x => { msg.textContent = x; });
       const rs = list.map(recipeFromAI); rs.forEach(r => S.recipes.push(r)); save(); if (arch) arch.then(fs => { if (fs.length) { rs.forEach(r => r.files = fs); save(); softRender(); } }); closeModal(); UI.filter = 'active'; selectRecipe(rs[0].id); rs.forEach(afterNewRecipe);
       toast(rs.length > 1 ? `Đã tạo ${rs.length} công thức` : 'Đã tạo công thức');
     } catch (e) { btn.disabled = false; msg.style.color = 'var(--bad)'; msg.textContent = e.status === 400 && UI.att.length ? 'Mô hình đang chọn có thể không đọc được ảnh / PDF. Hãy chọn mô hình khác (vd gpt-4o-mini, Gemini, Claude) ở “⚙ Cài đặt ' + AI_NAME + '”.' : friendly(e); }
@@ -1741,18 +1736,43 @@ const ACT = {
   delRecipe: async () => { const r = cur(); if (await confirmBox('Xoá hẳn công thức?', `Xoá <b>${esc(r.name)}</b> cùng toàn bộ ${r.versions.length} phiên bản. <b>Không thể hoàn tác.</b>`, 'Xoá hẳn', true)) { (S.meta.deleted = S.meta.deleted || {})[r.id] = Date.now(); S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; save(); render(); } },
   edit: () => { UI.sub = null; const r = cur(), v = viewedV(r); if (!r.draft || (v && r.draft.fromId !== v.id)) r.draft = v ? draftFrom(v) : blankDraft(); UI.editing = true; UI.tab = 'view'; save(); renderMain(); },
   editFrom: d => { UI.sub = null; const r = cur(), v = verById(r, d.id); r.draft = draftFrom(v); UI.editing = true; UI.tab = 'view'; save(); renderMain(); },
-  cancelEdit: async () => { const r = cur(); if (!(await confirmBox('Bỏ chỉnh sửa?', 'Các thay đổi chưa lưu sẽ mất.', 'Bỏ chỉnh sửa', true))) return; r.draft = null; UI.editing = false; if (!r.versions.length) { S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; } save(); render(); },
+  cancelEdit: async () => { const r = cur(); if (!(await confirmBox('Bỏ chỉnh sửa?', 'Các thay đổi chưa lưu sẽ mất.', 'Bỏ chỉnh sửa', true))) return; r.draft = null; UI.editing = false; if (r.forms) r.forms = r.forms.filter(f => r.versions.some(v => (v.form || '') === f.id)); if (!r.versions.length) { S.recipes = S.recipes.filter(x => x !== r); UI.sel = null; UI.mobile = false; } save(); render(); },
   commit: commitDraft,
   addRow: () => { const d = cur().draft; d.ings.push(blankIng()); renderMain(); const ns = document.querySelectorAll('[data-k="name"]'); ns[ns.length - 1]?.focus(); },
   delRow: d => { const dr = cur().draft; dr.ings.splice(+d.id, 1); if (!dr.ings.length) dr.ings.push(blankIng()); save(); renderMain(); },
   clearBase: () => { cur().draft.baseId = null; document.querySelectorAll('[data-base]').forEach(x => x.checked = false); updateEdTotals(); save(); },
   scale: d => { UI.scale = +d.id; renderMain(); },
   openVer: d => { UI.viewVer = d.id; UI.tab = 'view'; renderMain(); },
-  setMain: d => { const r = cur(); r.mainId = d.id; r.updatedAt = Date.now(); save(); renderMain(); renderSide(); toast('Đã chọn làm bản đang dùng'); },
+  formSel: d => { const r = cur(); (UI.form = UI.form || {})[r.id] = d.id; UI.viewVer = null; UI.cmpA = UI.cmpB = null; UI.scale = 1; renderMain(); },
+  formAdd: () => { const r = cur(); if (!r || RO()) return; const fs = formsOf(r), cv = viewedV(r);
+    modal(`<h2>＋ Công thức khác của món này</h2><label class="sm">Tên công thức</label><input id="fNm" value="${esc('Công thức ' + (fs.length + 1))}">${cv ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="fCp" checked> <span>Bắt đầu từ bản sao của “${esc(formName(r, fid(r)))}”</span></label>` : ''}<div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" id="fGo">Tạo</button></div>`);
+    $('#fNm').focus(); $('#fNm').select();
+    $('#fGo').onclick = () => {
+      const name = $('#fNm').value.trim() || 'Công thức ' + (fs.length + 1), id = uid(), cp = $('#fCp')?.checked && cv;
+      r.forms = fs.map(f => ({ id: f.id, name: f.name })); r.forms.push({ id, name });
+      let d; if (cp) { d = draftFrom(cv); d.fromId = null; d.baseId = null; d.prov = null; } else d = blankDraft();
+      d.form = id; r.draft = d; (UI.form = UI.form || {})[r.id] = id; UI.viewVer = null; UI.editing = true; UI.tab = 'view'; r.updatedAt = Date.now();
+      closeModal(); save(); renderMain();
+    }; },
+  formMenu: () => { const r = cur(); if (!r || RO()) return; const fs = formsOf(r), cf = fid(r), i = fs.findIndex(f => f.id === cf);
+    modal(`<h2>${esc(formName(r, cf))}</h2><label class="sm">Tên công thức</label><input id="fNm" value="${esc(formName(r, cf))}">
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="formMove" data-id="-1"${i === 0 ? ' disabled' : ''}>← Đưa lên trước</button><button class="btn" data-act="formMove" data-id="1"${i === fs.length - 1 ? ' disabled' : ''}>Đưa ra sau →</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn" style="color:var(--bad)" data-act="formDel">Xoá công thức này</button><span class="row"><button class="btn" data-act="mmClose">Đóng</button><button class="btn pri" data-act="formRename">Lưu tên</button></span></div>`); },
+  formRename: () => { const r = cur(), cf = fid(r), name = $('#fNm').value.trim(); if (!name) return toast('Hãy nhập tên'); r.forms = formsOf(r).map(f => ({ id: f.id, name: f.id === cf ? name : f.name })); r.updatedAt = Date.now(); closeModal(); save(); renderMain(); },
+  formMove: d => { const r = cur(), cf = fid(r), fs = formsOf(r).map(f => ({ id: f.id, name: f.name })), i = fs.findIndex(f => f.id === cf), j = i + (+d.id); if (j < 0 || j >= fs.length) return;
+    const firstBefore = fs[0].id, mb = mainOf(r, firstBefore); [fs[i], fs[j]] = [fs[j], fs[i]]; r.forms = fs; r.mains = r.mains || {};
+    fs.forEach(f => { const m = mainOf(r, f.id); if (m && f.id !== fs[0].id) r.mains[f.id] = m.id; }); const nm = mainOf(r, fs[0].id); if (nm) r.mainId = nm.id;
+    r.updatedAt = Date.now(); closeModal(); save(); renderMain(); renderSide(); },
+  formDel: async () => { const r = cur(), cf = fid(r), fs = formsOf(r); if (fs.length < 2) return; const n = vOf(r, cf).length;
+    if (!(await confirmBox('Xoá công thức này?', `Xoá <b>${esc(formName(r, cf))}</b> cùng ${n} phiên bản của nó. Các công thức khác của món giữ nguyên. <b>Không thể hoàn tác.</b>`, 'Xoá', true))) return;
+    const rest = fs.filter(f => f.id !== cf).map(f => ({ id: f.id, name: f.name })), mm = {}; rest.forEach(f => { const m = mainOf(r, f.id); if (m) mm[f.id] = m.id; });
+    r.versions = r.versions.filter(v => (v.form || '') !== cf); r.forms = rest; r.mains = mm; const nm = mainOf(r, rest[0].id); r.mainId = nm ? nm.id : null;
+    UI.form[r.id] = rest[0].id; UI.viewVer = null; r.updatedAt = Date.now(); closeModal(); save(); render(); toast('Đã xoá công thức'); },
+  setMain: d => { const r = cur(); setMainOf(r, verById(r, d.id)); r.updatedAt = Date.now(); save(); renderMain(); renderSide(); toast('Đã chọn làm bản đang dùng'); },
   archVer: d => { const v = verById(cur(), d.id); v.archived = !v.archived; save(); renderMain(); },
   toggleArch: () => { UI.showArch = !UI.showArch; renderMain(); },
   editNote: d => { const v = verById(cur(), d.id); modal(`<h2>Ghi chú phiên bản v${v.no}</h2><input id="nNote" value="${esc(v.changeNote)}"><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="nNo">Huỷ</button><button class="btn pri" id="nYes">Lưu</button></div>`); $('#nNo').onclick = closeModal; $('#nYes').onclick = () => { v.changeNote = $('#nNote').value.trim(); save(); closeModal(); renderMain(); }; $('#nNote').focus(); },
-  cmpPrev: d => { const r = cur(), v = verById(r, d.id), p = [...r.versions].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0]; UI.cmpA = p.id; UI.cmpB = v.id; UI.tab = 'cmp'; renderMain(); },
+  cmpPrev: d => { const r = cur(), v = verById(r, d.id), p = [...vOf(r, v.form || '')].filter(x => x.no < v.no).sort((a, b) => b.no - a.no)[0]; UI.cmpA = p.id; UI.cmpB = v.id; UI.tab = 'cmp'; renderMain(); },
   swap: () => { [UI.cmpA, UI.cmpB] = [UI.cmpB, UI.cmpA]; renderMain(); },
   aiCompare: () => { const r = cur(), A = verById(r, UI.cmpA), B = verById(r, UI.cmpB); sendAI(`So sánh phiên bản v${A.no} và v${B.no} của công thức này: những thay đổi nào quan trọng nhất, ảnh hưởng gì đến kết cấu/hương vị/chi phí, và bản nào đáng dùng hơn? Giải thích đơn giản.`, `=== HAI PHIÊN BẢN CẦN SO SÁNH ===\n${versionText(r, A)}\n\n${versionText(r, B)}`); },
   analyze: () => sendAI(QUICK[0][1]),
@@ -1806,7 +1826,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, r = cur();
   if (t.dataset.base && r?.draft) { r.draft.baseId = t.dataset.base; updateEdTotals(); save(); }
-  if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = r.versions.find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
+  if (t.dataset.f === 'cmpA' || t.dataset.f === 'cmpB') { UI[t.dataset.f] = t.value; if (UI.cmpA === UI.cmpB) { const o = vOf(r).find(v => v.id !== t.value); if (t.dataset.f === 'cmpA') UI.cmpB = o.id; else UI.cmpA = o.id; } renderMain(); }
   if (t.dataset.f === 'catFilter') { UI.cat = t.value; if (UI.dn && UI.dn.lvl === 3) dnSet({ lvl: 3, key: t.value || '@all' }); renderMain(); renderSide(); return; }
   if (t.dataset.f === 'allVers') { UI.allVers = t.checked; t.closest('.chip').classList.toggle('on', t.checked); }
   if (t.dataset.f === 'recimg' && r && !RO()) { addRecipeImages(r, [...t.files]); t.value = ''; closeModal(); }
@@ -1876,8 +1896,8 @@ function barOutHtml() {
 const EDIT_PROMPT = `Bạn là trợ lý sửa công thức nấu ăn / làm bánh. Nhận (1) công thức hiện tại dạng JSON, (2) yêu cầu của người dùng bằng chữ và/hoặc ảnh. CHỈ trả về JSON, không giải thích thêm.
 Nếu yêu cầu là SỬA công thức: {"intent":"edit","changeNote":"tóm tắt ngắn điều đã đổi","reply":"một câu xác nhận","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":""} - trả về TOÀN BỘ công thức sau khi sửa (cả phần không đổi).
 Nếu yêu cầu là CÂU HỎI hoặc nhờ nhận xét: {"intent":"answer","reply":"câu trả lời tiếng Việt, gọn, có số liệu cụ thể"}.
-Quy tắc: chỉ đổi đúng phần được yêu cầu, giữ nguyên mọi thứ còn lại CHỮ NGHĨA ĐEN (tên, thứ tự, đơn vị, từng bước, ghi chú): phần không được nhắc tới phải chép lại y nguyên từng chữ, không diễn đạt lại, không rút gọn. Mảng steps là các DÒNG như trong JSON hiện tại: giữ nguyên cấu trúc (số thứ tự, tiêu đề phần, dòng trống \"\"), không tự đánh số lại. Thông tin liên quan người dùng đưa mà không khớp trường nào (mẹo, bảo quản, biến thể, thông số lò / khuôn…) thì ghi nguyên văn vào notes hoặc note dòng / bước tương ứng, không được bỏ; chỉ bỏ phần hoàn toàn không liên quan (quảng cáo, lời chào). Ví dụ "giảm đường còn 60g" → qty của đường = 60; "thêm 1g bột nở" → thêm một dòng mới; "bỏ muối" → xoá dòng; "nhân đôi" → nhân mọi số lượng; "nướng 160 độ 25 phút" → sửa đúng bước nướng. Không tự bịa con số người dùng không nói; thiếu thông tin quan trọng thì trả intent "answer" và hỏi lại ngắn gọn. Nếu có ảnh thì đọc nội dung ảnh như một phần yêu cầu.`;
-const MAT_PROMPT = () => `Bạn cập nhật bảng giá nguyên vật liệu cho người làm bếp. Nhận chữ gõ và/hoặc ảnh (hoá đơn, bảng giá, tin nhắn). CHỈ trả JSON: {"materials":[{"name":"tên gọn","price":số tiền VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":số gam của 1 đơn vị đếm (quả, gói…) hoặc null,"dens":số gam của 1 ml nếu bán theo lít hoặc null,"pieceUnit":"củ|quả|… nếu bán theo kg mà công thức dùng theo cái, hoặc null","pieceG":số gam của 1 pieceUnit hoặc null,"note":"","source":"link trang có giá nếu bạn tìm trên web, không thì rỗng","sourceTitle":"","estimated":true nếu giá do bạn tìm trên mạng hoặc ước lượng, false nếu do người dùng nói hoặc có trên hoá đơn}],"reply":"một câu tóm tắt"}. Nếu người dùng chỉ nêu tên mà chưa nói giá, hãy tìm giá bán lẻ phổ biến tại Việt Nam bằng kết quả tìm kiếm web, ghi source thật và đặt estimated=true. price luôn là VND cho 1 "unit": "180k" = 180000, "3tr" = 3000000, "3.800" = 3800. Hoá đơn ghi nhiều (vd 5kg x 100.000đ) thì quy về giá 1 kg. Tên nguyên liệu đã có trong danh sách thì dùng đúng tên đó: ${S.materials.map(m => m.name).join('; ') || '(chưa có)'}. Không bịa giá; dòng nào không rõ giá thì bỏ qua.`;
+Quy tắc: chỉ đổi đúng phần được yêu cầu, giữ nguyên mọi thứ còn lại CHỮ NGHĨA ĐEN (tên, thứ tự, đơn vị, từng bước, ghi chú): phần không được nhắc tới phải chép lại y nguyên từng chữ, không diễn đạt lại, không rút gọn. Mảng steps là các DÒNG như trong JSON hiện tại: giữ nguyên cấu trúc (số thứ tự, tiêu đề phần, dòng trống \"\"), không tự đánh số lại. Thông tin liên quan người dùng đưa mà không khớp trường nào (mẹo, bảo quản, biến thể, thông số lò / khuôn…) thì ghi nguyên văn vào notes hoặc note dòng / bước tương ứng, không được bỏ; chỉ bỏ phần hoàn toàn không liên quan (quảng cáo, lời chào). Ví dụ "giảm đường còn 60g" → qty của đường = 60; "thêm 1g bột nở" → thêm một dòng mới; "bỏ muối" → xoá dòng; "nhân đôi" → nhân mọi số lượng; "nướng 160 độ 25 phút" → sửa đúng bước nướng. Tuyệt đối không bịa hay tự thêm nguyên liệu, bước, giá, nhiệt độ, thời gian hay bất kỳ con số nào người dùng không nói; không tìm kiếm; thiếu thì để trống; thiếu thông tin quan trọng thì trả intent "answer" và hỏi lại ngắn gọn. Nếu có ảnh thì đọc nội dung ảnh như một phần yêu cầu.`;
+const MAT_PROMPT = () => `Bạn cập nhật bảng giá nguyên vật liệu cho người làm bếp. Nhận chữ gõ và/hoặc ảnh (hoá đơn, bảng giá, tin nhắn). CHỈ trả JSON: {"materials":[{"name":"tên gọn","price":số tiền VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":số gam của 1 đơn vị đếm (quả, gói…) hoặc null,"dens":số gam của 1 ml nếu bán theo lít hoặc null,"pieceUnit":"củ|quả|… nếu bán theo kg mà công thức dùng theo cái, hoặc null","pieceG":số gam của 1 pieceUnit hoặc null,"note":"","source":"","sourceTitle":"","estimated":false}],"reply":"một câu tóm tắt"}. CHỈ lấy giá do người dùng nói hoặc có trên hoá đơn / bảng giá họ gửi. KHÔNG tìm giá trên mạng, KHÔNG ước lượng, KHÔNG bịa: nguyên liệu chỉ có tên mà chưa có giá thì bỏ qua (không đưa vào materials). price luôn là VND cho 1 "unit": "180k" = 180000, "3tr" = 3000000, "3.800" = 3800. Hoá đơn ghi nhiều (vd 5kg x 100.000đ) thì quy về giá 1 kg. Tên nguyên liệu đã có trong danh sách thì dùng đúng tên đó: ${S.materials.map(m => m.name).join('; ') || '(chưa có)'}.`;
 function recipeJSON(r, v) {
   return JSON.stringify({ name: r.name, yield: v.yield, ingredients: v.ings.map(i => ({ name: i.name, qty: parseQty(i.qty), unit: i.unit, note: i.note || '' })), steps: stepLines(v.steps || ''), notes: v.notes || '' });
 }
@@ -1903,7 +1923,7 @@ async function barRun(mode) {
     if (mode === 'edit') { sys = EDIT_PROMPT; text = `Công thức hiện tại:\n${recipeJSON(r, base)}\n\nYêu cầu của người dùng: ${t || '(xem ảnh đính kèm)'}`; }
     else { sys = MAT_PROMPT(); text = t || '(xem ảnh đính kèm)'; }
     const { parts, extra } = userParts(text, atts);
-    const res = await (mode === 'mat' ? askWeb : askOnce)([{ role: 'system', content: sys }, { role: 'user', content: parts }], extra);
+    const res = await askOnce([{ role: 'system', content: sys }, { role: 'user', content: parts }], extra);
     const o = parseObj(res.text); if (!o) throw new Error('Chưa hiểu yêu cầu. Thử nói rõ hơn.');
     if (mode === 'edit') {
       if (o.intent === 'edit' && Array.isArray(o.ingredients) && o.ingredients.length) UI.bar = { kind: 'edit', base, pv: versionFromAI(r, base, o), reply: o.reply, changeNote: o.changeNote };
@@ -2105,8 +2125,6 @@ function zoomImg(r, id) {
 }
 
 /* ============ Nguyên vật liệu: tự bổ sung + AI tìm giá ============ */
-const PRICE_PROMPT = `Bạn tra giá nguyên vật liệu thực phẩm bán lẻ tại Việt Nam (siêu thị, chợ online, cửa hàng làm bánh). Dùng kết quả tìm kiếm web. CHỈ trả JSON: {"materials":[{"name":"ĐÚNG tên được hỏi","price":số VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":số gam của 1 đơn vị đếm (quả, gói…) hoặc null,"dens":số gam của 1 ml nếu bán theo lít hoặc null,"pieceUnit":"củ|quả|… nếu bán theo kg mà công thức dùng theo cái, hoặc null","pieceG":số gam của 1 pieceUnit hoặc null,"source":"link trang có giá","sourceTitle":"tên trang","note":"quy cách, ví dụ gói 500 g"}],"reply":"một câu tóm tắt"}.
-Quy tắc: price là giá của đúng 1 unit. Đồ rắn / bột dùng kg, chất lỏng dùng lít, đồ đếm được dùng quả / cái / gói. Giá niêm yết theo gói thì quy ra giá 1 kg hoặc 1 lít. Chỉ ghi source là link thật có trong kết quả tìm kiếm. Không tìm thấy thì vẫn đưa mức giá phổ biến hợp lý ở Việt Nam, để source rỗng và note "ước lượng của ${AI_NAME}, chưa có nguồn". Mọi giá đều chỉ là ước tính để người dùng sửa lại.`;
 const parseMatItems = arr => (Array.isArray(arr) ? arr : []).map(x => ({
   name: String(x.name || '').trim(), price: parseQty(x.price), unit: String(x.unit || '').trim(), perG: parseQty(x.perG) || null, dens: parseQty(x.dens) || null,
   pieces: (x.pieceUnit && parseQty(x.pieceG) > 0) ? { unit: String(x.pieceUnit).trim(), g: parseQty(x.pieceG) } : null,
@@ -2125,27 +2143,14 @@ function softRender() {
   const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
   renderMain();
 }
-/* Công thức có nguyên liệu chưa nằm trong trang Nguyên vật liệu: thêm vào ngay, rồi nhờ AI tìm giá (ước tính, có nguồn). */
+/* Nguyên liệu chưa có trong trang Nguyên vật liệu: thêm vào với giá trống, người dùng tự nhập giá (không tự tìm giá). */
 async function ensureMaterials(r, v) {
-  if (RO()) return;
+  if (RO()) return 0;
   const miss = [];
   (v?.ings || []).forEach(i => { const n = String(i.name || '').trim(); if (n && !matFor(n) && !miss.some(x => norm(x.name) === norm(n))) miss.push({ name: n, unit: i.unit }); });
   if (!miss.length) return 0;
-  miss.forEach(x => S.materials.push(normMat({ id: uid(), name: x.name, unit: matUnit(x.unit), price: null, perG: null, note: '', est: true, pending: true, updatedAt: Date.now(), history: [] })));
-  save(); softRender();
-  if (!ST.apiKey) { toast(`Đã thêm ${miss.length} nguyên vật liệu mới`); return miss.length; }
-  toast(`Đã thêm ${miss.length} nguyên vật liệu mới`);
-  try {
-    const { text, cites } = await askWeb([{ role: 'system', content: PRICE_PROMPT }, { role: 'user', content: 'Tìm giá cho: ' + miss.map(x => x.name + (x.unit ? ' (công thức dùng đơn vị ' + x.unit + ')' : '')).join('; ') }]);
-    const items = parseMatItems((parseObj(text) || {}).materials); let n = 0;
-    items.forEach(x => {
-      const k = norm(x.name), m = S.materials.find(y => y.pending && (norm(y.name) === k || norm(y.name).includes(k) || k.includes(norm(y.name))));
-      if (!m) return;
-      const real = new Set((cites || []).map(c => c.url)); if (x.src && real.size && !real.has(x.src)) x.note = (x.note ? x.note + '. ' : '') + 'link chưa kiểm chứng được';
-      upsertMaterial({ ...x, name: m.name, est: true }); n++;
-    });
-    save(); softRender(); toast(n ? `Đã điền giá ước tính cho ${n}/${miss.length} nguyên vật liệu` : 'Chưa tìm được giá');
-  } catch (e) { toast('Chưa tìm được giá: ' + friendly(e)); }
+  miss.forEach(x => S.materials.push(normMat({ id: uid(), name: x.name, unit: matUnit(x.unit), price: null, perG: null, note: '', est: false, pending: false, updatedAt: Date.now(), history: [] })));
+  save(); softRender(); toast(`Đã thêm ${miss.length} nguyên vật liệu mới (chưa có giá)`);
   return miss.length;
 }
 function afterNewRecipe(r) {
@@ -2154,7 +2159,7 @@ function afterNewRecipe(r) {
 }
 
 /* ============ Trợ lý AI: ngăn chat ở mép phải ============ */
-const AGENT_PROMPT = `Bạn là ${AI_NAME}, trợ lý nằm trong app "Ví công thức" của người làm bếp / làm bánh tại nhà. Bạn đọc được toàn bộ công thức và bảng nguyên vật liệu (dữ liệu bên dưới) và làm được mọi việc: tìm kiếm trên web, đọc và phân tích công thức, trả lời câu hỏi, đề xuất sửa công thức, sửa nguyên vật liệu, thêm công thức mới, tìm ảnh sản phẩm.
+const AGENT_PROMPT = `Bạn là ${AI_NAME}, trợ lý nằm trong app "Ví công thức" của người làm bếp / làm bánh tại nhà. Bạn đọc được toàn bộ công thức và bảng nguyên vật liệu (dữ liệu bên dưới) và làm được: đọc và phân tích công thức, trả lời câu hỏi, đề xuất sửa công thức, sửa nguyên vật liệu, thêm công thức mới, tìm ảnh sản phẩm.
 CHỈ trả về MỘT đối tượng JSON, không viết gì ngoài JSON: {"reply":"câu trả lời tiếng Việt, markdown gọn, có số liệu cụ thể","actions":[...]}
 "actions" là danh sách thao tác (có thể rỗng). Các loại:
 1. {"type":"read","recipeId":"id"}: đọc đầy đủ một công thức khác trong danh sách (hệ thống tự đưa dữ liệu lại cho bạn, không cần người dùng xác nhận).
@@ -2166,7 +2171,7 @@ Quy tắc:
 - Mọi thao tác ghi (loại 2 đến 5) chỉ là ĐỀ XUẤT: người dùng sẽ xem thẻ xem trước rồi bấm Xác nhận hoặc Bỏ qua. Trong reply hãy nói "mình đề xuất", đừng nói là đã làm xong.
 - Chỉ đề xuất thao tác khi người dùng thật sự muốn thay đổi dữ liệu. Câu hỏi, phân tích, tìm hiểu thì chỉ trả lời, để actions rỗng.
 - Dùng đúng recipeId trong danh sách. Chỉ đổi đúng phần được yêu cầu, giữ nguyên phần còn lại.
-- Không bịa số liệu, giá hay đường link. Khi dùng kết quả tìm kiếm web, ghi nguồn (link thật) trong reply hoặc trong trường sources / source. Giá tìm trên mạng đặt estimated=true; giá do chính người dùng nói đặt estimated=false.
+- KHÔNG bịa và KHÔNG tự thêm dữ liệu: chỉ dùng dữ liệu người dùng đưa hoặc đã có trong app. Không tự thêm nguyên liệu, bước, giá, số liệu; không có giá thì để trống / không đề xuất giá. Chỉ tìm trên web khi người dùng yêu cầu rõ ràng. Không bịa đường link. Khi có dùng kết quả tìm kiếm web, ghi nguồn (link thật) trong reply hoặc trong trường sources / source. Giá tìm trên mạng đặt estimated=true; giá do chính người dùng nói đặt estimated=false.
 - Giá nguyên vật liệu là giá của 1 unit (kg, lít, quả…). Trong công thức ưu tiên g và ml.
 - Thiếu thông tin quan trọng thì hỏi lại ngắn gọn và để actions rỗng.
 - Nếu có ảnh hoặc PDF đính kèm, đọc nội dung như một phần yêu cầu.
@@ -2247,8 +2252,8 @@ async function agentSend(text) {
   msg.streaming = false; ag.busy = false; ag.abort = null; agSave(); agDraw();
 }
 function applyVersion(r, pv, changeNote, base) {
-  pv.no = Math.max(0, ...r.versions.map(x => x.no)) + 1; pv.createdAt = Date.now(); pv.changeNote = (changeNote || '').trim() || autoNote(base, pv);
-  r.versions.push(pv); r.mainId = pv.id; r.updatedAt = Date.now();
+  pv.no = Math.max(0, ...vOf(r, pv.form || '').map(x => x.no)) + 1; pv.createdAt = Date.now(); pv.changeNote = (changeNote || '').trim() || autoNote(base, pv);
+  r.versions.push(pv); setMainOf(r, pv); r.updatedAt = Date.now();
 }
 function agentConfirm(mi, aid) {
   if (RO()) return toast(RO_MSG);
@@ -2413,7 +2418,7 @@ const dgEnd = e => {
   const keys = dgKeys(box); if (e.type !== 'pointercancel' && keys.join('|') !== from && DGH[grp]) DGH[grp](keys); else if (keys.join('|') !== from) renderMain();
 };
 document.addEventListener('pointerup', dgEnd); document.addEventListener('pointercancel', dgEnd); window.addEventListener('blur', () => dgEnd({ type: 'pointercancel' }));
-const RO_BLOCK = new Set(['catNew', 'catEdit', 'catSave', 'catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
+const RO_BLOCK = new Set(['catNew', 'catEdit', 'catSave', 'catAdd', 'catMove', 'catDel', 'catDelDo', 'catNewGo', 'newRecipe', 'matAdd', 'matEdit', 'addMat', 'barSend', 'matBarSend', 'barOpen', 'resumeEdit', 'dropDraft', 'sample', 'agConfirm', 'findImg', 'delImg', 'coverImg', 'fav', 'archiveRecipe', 'delRecipe', 'edit', 'editFrom', 'commit', 'addRow', 'delRow', 'clearBase', 'setMain', 'formAdd', 'formMenu', 'formRename', 'formDel', 'formMove', 'archVer', 'editNote', 'pin', 'unpin', 'proposal']);
 const wsKey = () => 'rn-ws:' + String(USER?.email || 'dev').toLowerCase();
 let WSL = { list: [], cur: '' };
 const WS = () => WSL.list.find(w => w.id === WSL.cur) || WSL.list[0];
