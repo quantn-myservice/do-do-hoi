@@ -1058,7 +1058,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.dn && e
 const PDF_JS = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
 const PDF_FONT = f => 'https://cdn.jsdelivr.net/gh/google/fonts@1cfe4cb468a703a247ca2d02410f80841b496218/ofl/bevietnampro/BeVietnamPro-' + f + '.ttf';
 const PDF_OPTS = [['img', 'Ảnh'], ['info', 'Thông tin'], ['ing', 'Nguyên liệu'], ['pct', '% theo tổng'], ['steps', 'Cách làm'], ['notes', 'Ghi chú'], ['price', 'Giá'], ['hist', 'Lịch sử phiên bản']];
-const PDFP = (() => { try { return Object.assign({ img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf') || '{}')); } catch (e) { return { img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }; } })();
+const PDFP = (() => { try { return Object.assign({ group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf') || '{}')); } catch (e) { return { group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }; } })();
 let pdfLib = null;
 async function pdfLoad() {
   if (pdfLib) return pdfLib;
@@ -1095,21 +1095,22 @@ async function pdfBuild(items, o) {
   const h2 = t => { need(54); y += 12; font(1, 13, ACC); doc.text(T(t), M, y + 11); y += 20; stroke(LN); doc.line(M, y, W - M, y); y += 10; };
   const money = n => T(fmtMoney(n));
   const stepsOf = v => String(v.steps || '').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
-  const nToc = items.length >= 3 ? Math.ceil(items.length / 28) : 0, starts = [];
+  const groups = []; items.forEach(it => { const last = groups[groups.length - 1]; if (o.group && last && last[0].r.id === it.r.id) last.push(it); else groups.push([it]); });
+  const nToc = groups.length >= 3 ? Math.ceil(groups.length / 28) : 0, starts = [];
   for (let i = 1; i < nToc; i++) doc.addPage();
 
-  for (let n = 0; n < items.length; n++) {
-    const { r, v } = items[n];
+  for (let n = 0; n < groups.length; n++) {
+    const g = groups[n], { r, v: v0 } = g[0]; let v = v0;
     if (n > 0 || nToc) doc.addPage();
     starts.push(doc.getNumberOfPages()); y = TOP; curName = '';
-    const st = stats(v.ings), yq = parseQty(v.yield?.qty), un = v.yield?.unit || 'phần';
+    let st = stats(v.ings), yq = parseQty(v.yield?.qty), un = v.yield?.unit || 'phần';
     // Tiêu đề
     fill(ACC); doc.roundedRect(M, y, 34, 3.5, 1.7, 1.7, 'F'); y += 20;
     font(1, 25, INK); wrap(r.name, CW).forEach(l => { doc.text(l, M, y + 18); y += 31; });
     curName = r.name; y += 2;
     // Dải thông tin
     if (o.info) {
-      const cells = [['NHÓM', r.category || 'Chưa phân nhóm'], ['SẢN LƯỢNG', yq ? fmtQty(yq) + ' ' + un : ''], ...(formsOf(r).length > 1 ? [['CÔNG THỨC', formName(r, v.form || '')]] : []), ['PHIÊN BẢN', 'v' + v.no + (isMain(r, v) ? '' : ' (bản cũ)')], ['NGÀY', fmtDay(v.createdAt)]].filter(c => c[1]);
+      const cells = (g.length > 1 ? [['NHÓM', r.category || 'Chưa phân nhóm'], ['CÔNG THỨC', g.length + ' công thức'], ['NGÀY', fmtDay(v.createdAt)]] : [['NHÓM', r.category || 'Chưa phân nhóm'], ['SẢN LƯỢNG', yq ? fmtQty(yq) + ' ' + un : ''], ...(formsOf(r).length > 1 ? [['CÔNG THỨC', formName(r, v.form || '')]] : []), ['PHIÊN BẢN', 'v' + v.no + (isMain(r, v) ? '' : ' (bản cũ)')], ['NGÀY', fmtDay(v.createdAt)]]).filter(c => c[1]);
       if (cells.length) {
         const h = 46, cw = CW / cells.length; need(h + 14); fill(BEI); stroke(LN); doc.roundedRect(M, y, CW, h, 8, 8, 'FD');
         cells.forEach((c, i) => { const x = M + i * cw + 14; font(1, 7, MUT); doc.text(T(c[0]), x, y + 17, { charSpace: .6 }); font(1, 11, INK); doc.text(wrap(c[1], cw - 22)[0], x, y + 33); if (i) { stroke(LN); doc.line(M + i * cw, y + 10, M + i * cw, y + h - 10); } });
@@ -1123,6 +1124,9 @@ async function pdfBuild(items, o) {
       const ih = 205, data = await pdfImg(cv, CW, ih);
       if (data) { need(ih + 16); doc.saveGraphicsState(); doc.roundedRect(M, y, CW, ih, 12, 12, null); doc.clip(); doc.discardPath(); doc.addImage(data, 'JPEG', M, y, CW, ih); doc.restoreGraphicsState(); stroke(LN); doc.roundedRect(M, y, CW, ih, 12, 12, 'S'); y += ih + 14; }
     }
+    for (let k = 0; k < g.length; k++) {
+    v = g[k].v; st = stats(v.ings); yq = parseQty(v.yield?.qty); un = v.yield?.unit || 'phần';
+    if (g.length > 1) { need(70); y += 16; fill(ACC); doc.roundedRect(M, y, CW, 28, 7, 7, 'F'); font(1, 12.5, [255, 255, 255]); doc.text(wrap('Công thức ' + (k + 1) + ': ' + formName(r, v.form || ''), CW - 24)[0], M + 14, y + 18.5); y += 32; if (yq) { font(0, 9.5, MUT); doc.text(T('Làm ra ' + fmtQty(yq) + ' ' + un), M, y + 8); y += 14; } }
     // Nguyên liệu
     if (o.ing && st.rows.length) {
       h2('Nguyên liệu');
@@ -1160,9 +1164,11 @@ async function pdfBuild(items, o) {
         font(0, 10.5, INK); ls.forEach((l, k) => { if (k) need(15); doc.text(l, M + 32, y + 12); y += 15; }); y += 9;
       });
     }
-    // Ghi chú
-    if (o.notes && (v.notes || '').trim()) {
-      h2('Ghi chú'); font(0, 10, INK); let ls = wrap(v.notes, CW - 30);
+    }
+    // Ghi chú (chung cho cả món khi gom)
+    const nts = g.map(it => ({ f: formName(r, it.v.form || ''), t: (it.v.notes || '').trim() })).filter(x => x.t), nu = [...new Set(nts.map(x => x.t))], noteTxt = nu.length <= 1 ? (nu[0] || '') : nts.map(x => x.f + ':\n' + x.t).join('\n\n');
+    if (o.notes && noteTxt) {
+      h2('Ghi chú'); font(0, 10, INK); let ls = wrap(noteTxt, CW - 30);
       while (ls.length) {
         const room = Math.floor((BOT - y - 24) / 14.5); if (room < 2) { newPage(); continue; }
         const part = ls.splice(0, room), bh = part.length * 14.5 + 20; fill(BEI); doc.roundedRect(M, y, CW, bh, 8, 8, 'F'); fill(ACC); doc.roundedRect(M, y + 6, 3, bh - 12, 1.5, 1.5, 'F');
@@ -1170,10 +1176,11 @@ async function pdfBuild(items, o) {
       }
     }
     // Lịch sử
+    for (const it of g) { v = it.v;
     if (o.hist) {
       const vs = [...vOf(r, v.form || '')].filter(x => !x.archived).sort((a, b) => b.no - a.no);
       if (vs.length) {
-        h2('Lịch sử phiên bản');
+        h2('Lịch sử phiên bản' + (g.length > 1 ? ' · ' + formName(r, v.form || '') : ''));
         vs.forEach(x => {
           const prev = vOf(r, v.form || '').filter(p => p.no < x.no && !p.archived).sort((a, b) => b.no - a.no)[0], cm = prev ? compareVersions(prev, x) : null;
           const txt = [x.changeNote, cm ? (cm.changed ? `Đổi ${cm.ing.filter(i => i.st !== 'same').length} nguyên liệu, ${cm.steps.filter(s => s.t !== 'same').length} bước` + (cm.yieldChg ? ', sản lượng' : '') : 'Không đổi so với bản trước') : ''].filter(Boolean).join(' · ');
@@ -1183,12 +1190,13 @@ async function pdfBuild(items, o) {
         });
       }
     }
+    }
   }
   // Mục lục
   if (nToc) {
     for (let p = 0; p < nToc; p++) {
       doc.setPage(p + 1); y = TOP; if (!p) { fill(ACC); doc.roundedRect(M, y, 34, 3.5, 1.7, 1.7, 'F'); y += 20; font(1, 25, INK); doc.text('Mục lục', M, y + 18); y += 50; }
-      items.slice(p * 28, p * 28 + 28).forEach((it, k) => { const i = p * 28 + k; font(1, 11, INK); { const nl = wrap(it.r.name, CW - 190); doc.text(nl[0] + (nl.length > 1 ? '…' : ''), M + 4, y + 12); } font(0, 9.5, MUT); doc.text(wrap(it.r.category || '', 130)[0] || '', M + CW - 70, y + 12, { align: 'right' }); font(1, 11, ACC); doc.text(String(starts[i]), W - M, y + 12, { align: 'right' }); doc.link(M, y, CW, 22, { pageNumber: starts[i] }); y += 26; stroke(LN); doc.line(M, y - 5, W - M, y - 5); });
+      groups.slice(p * 28, p * 28 + 28).map(g => g[0]).forEach((it, k) => { const i = p * 28 + k; font(1, 11, INK); { const nl = wrap(it.r.name, CW - 190); doc.text(nl[0] + (nl.length > 1 ? '…' : ''), M + 4, y + 12); } font(0, 9.5, MUT); doc.text(wrap(it.r.category || '', 130)[0] || '', M + CW - 70, y + 12, { align: 'right' }); font(1, 11, ACC); doc.text(String(starts[i]), W - M, y + 12, { align: 'right' }); doc.link(M, y, CW, 22, { pageNumber: starts[i] }); y += 26; stroke(LN); doc.line(M, y - 5, W - M, y - 5); });
     }
   }
   // Chân trang
@@ -1217,13 +1225,14 @@ function pdfOpen(multi) {
   const fchk = x => { const fs = formsOf(x); return fs.length > 1 ? `<div class="pdff" style="margin:2px 0 6px 24px">${fs.map(f => `<label class="sm" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fk="${x.id}|${esc(f.id)}" checked> <span>${esc(f.name)}</span></label>`).join('')}</div>` : ''; };
   modal(`<h2>Xuất PDF</h2>
     ${multi ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pdfAll" checked><b>Tất cả (${list.length})</b></label><div class="pdfl">${list.map(x => `<label class="sm"><input type="checkbox" data-pid="${x.id}" checked> <span>${esc(x.name)}</span></label>${fchk(x)}`).join('')}</div>` : (formsOf(r).length > 1 ? `<div class="sm" style="margin-bottom:6px"><b>Công thức của món (${formsOf(r).length})</b></div>${fchk(r).replace('margin:2px 0 6px 24px', 'margin:0 0 6px')}` : '')}
+    ${(multi ? list : [r]).some(x => formsOf(x).length > 1) ? `<div class="sm" style="margin:10px 0 4px"><b>Món nhiều công thức</b></div><label class="sm" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="pdfg" value="1"${PDFP.group ? ' checked' : ''} style="margin-top:3px"> <span><b>Gom</b>: các công thức của món in cùng nhau, ảnh, thông tin và ghi chú dùng chung</span></label><label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:4px"><input type="radio" name="pdfg" value="0"${PDFP.group ? '' : ' checked'} style="margin-top:3px"> <span><b>Tách</b>: mỗi công thức in riêng một phần</span></label>` : ''}
     <div class="pdfo">${PDF_OPTS.map(([k, l]) => `<label class="sm"><input type="checkbox" data-o="${k}"${PDFP[k] ? ' checked' : ''}> ${l}</label>`).join('')}</div>
     ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản${formsOf(r).length > 1 ? ' của “' + esc(formName(r, fid(r))) + '” (công thức khác dùng bản đang dùng)' : ''}</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${isMain(r, v) ? ' · đang dùng' : ''}</option>`).join('')}</select>`}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" id="pdfGo">Xuất</button></div>`);
   const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => { c.checked = all.checked; c.dispatchEvent(new Event('change')); });
   document.querySelectorAll('[data-pid]').forEach(c => c.addEventListener('change', () => document.querySelectorAll(`[data-fk^="${c.dataset.pid}|"]`).forEach(f => { f.checked = c.checked; })));
   $('#pdfGo').onclick = async () => {
-    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); try { localStorage.setItem('rn-pdf', JSON.stringify(PDFP)); } catch (e) {}
+    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); const gr = document.querySelector('[name=pdfg]:checked'); if (gr) PDFP.group = +gr.value; try { localStorage.setItem('rn-pdf', JSON.stringify(PDFP)); } catch (e) {}
     const ids = multi ? [...document.querySelectorAll('[data-pid]:checked')].map(c => c.dataset.pid) : [r.id];
     const off = new Set([...document.querySelectorAll('[data-fk]:not(:checked)')].map(c => c.dataset.fk));
     const sel = $('#pdfVer')?.value, items = [];
