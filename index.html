@@ -1058,7 +1058,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.dn && e
 const PDF_JS = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
 const PDF_FONT = f => 'https://cdn.jsdelivr.net/gh/google/fonts@1cfe4cb468a703a247ca2d02410f80841b496218/ofl/bevietnampro/BeVietnamPro-' + f + '.ttf';
 const PDF_OPTS = [['img', 'Ảnh'], ['info', 'Thông tin'], ['ing', 'Nguyên liệu'], ['pct', '% theo tổng'], ['steps', 'Cách làm'], ['notes', 'Ghi chú'], ['price', 'Giá'], ['hist', 'Lịch sử phiên bản']];
-const PDFP = (() => { try { return Object.assign({ group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf') || '{}')); } catch (e) { return { group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 1, hist: 0 }; } })();
+const PDFP = (() => { try { return Object.assign({ group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 0, hist: 0 }, JSON.parse(localStorage.getItem('rn-pdf2') || '{}')); } catch (e) { return { group: 1, img: 1, info: 1, ing: 1, pct: 1, steps: 1, notes: 1, price: 0, hist: 0 }; } })();
 let pdfLib = null;
 async function pdfLoad() {
   if (pdfLib) return pdfLib;
@@ -1155,7 +1155,7 @@ async function pdfBuild(items, o) {
       y += h + 8; if (st.missing.length) { font(0, 8.5, MUT); wrap('Chưa có giá: ' + st.missing.join(', '), CW).forEach(l => { need(12); doc.text(l, M, y + 8); y += 12; }); }
     }
     // Cách làm
-    const steps = o.steps ? stepsOf(v) : [];
+    const steps = o.steps && g.length < 2 ? stepsOf(v) : [];
     if (steps.length) {
       h2('Cách làm');
       steps.forEach((s, i) => {
@@ -1164,6 +1164,29 @@ async function pdfBuild(items, o) {
         font(0, 10.5, INK); ls.forEach((l, k) => { if (k) need(15); doc.text(l, M + 32, y + 12); y += 15; }); y += 9;
       });
     }
+    }
+    // Gom: cách làm viết một lần ở dưới các công thức; công thức nào khác thì ghi sự khác nhau
+    if (o.steps && g.length > 1) {
+      const lines = it => stepsOf(it.v), base = lines(g[0]);
+      if (g.some(it => lines(it).length)) {
+        h2('Cách làm');
+        const list = (arr, startAt = 0) => arr.forEach((t, i) => {
+          font(0, 10.5, INK); const ls = wrap(t, CW - 32); need(Math.min(ls.length, 2) * 15 + 10);
+          fill(ACC); doc.circle(M + 10, y + 8, 10, 'F'); font(1, 9.5, [255, 255, 255]); doc.text(String(i + 1 + startAt), M + 10, y + 11.3, { align: 'center' });
+          font(0, 10.5, INK); ls.forEach((l, k) => { if (k) need(15); doc.text(l, M + 32, y + 12); y += 15; }); y += 9;
+        });
+        const same = g.every(it => JSON.stringify(lines(it)) === JSON.stringify(base));
+        if (base.length) { if (!same) { font(1, 10, MUT); need(20); doc.text(T('Theo ' + formName(r, g[0].v.form || '')), M, y + 8); y += 18; } list(base); }
+        if (!same) {
+          g.slice(1).forEach((it, k) => {
+            const cur = lines(it); if (JSON.stringify(cur) === JSON.stringify(base)) return;
+            need(50); y += 4; font(1, 11, ACC); doc.text(T('Khác nhau ở ' + formName(r, it.v.form || '')), M, y + 10); y += 20;
+            const df = base.length ? lineDiff(base, cur).filter(x => x.t !== 'same') : cur.map(x => ({ t: 'add', s: x }));
+            if (!df.length) { font(0, 10, MUT); doc.text('Giống cách làm trên.', M, y + 8); y += 16; return; }
+            df.forEach(x => { font(0, 10.5, x.t === 'del' ? MUT : INK); const ls = wrap((x.t === 'add' ? 'Thêm: ' : 'Bỏ: ') + x.s, CW - 14); ls.forEach((l, q) => { need(15); doc.text(l, M + 10, y + 12); y += 15; }); y += 4; });
+          });
+        }
+      }
     }
     // Ghi chú (chung cho cả món khi gom)
     const nts = g.map(it => ({ f: formName(r, it.v.form || ''), t: (it.v.notes || '').trim() })).filter(x => x.t), nu = [...new Set(nts.map(x => x.t))], noteTxt = nu.length <= 1 ? (nu[0] || '') : nts.map(x => x.f + ':\n' + x.t).join('\n\n');
@@ -1232,7 +1255,7 @@ function pdfOpen(multi) {
   const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => { c.checked = all.checked; c.dispatchEvent(new Event('change')); });
   document.querySelectorAll('[data-pid]').forEach(c => c.addEventListener('change', () => document.querySelectorAll(`[data-fk^="${c.dataset.pid}|"]`).forEach(f => { f.checked = c.checked; })));
   $('#pdfGo').onclick = async () => {
-    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); const gr = document.querySelector('[name=pdfg]:checked'); if (gr) PDFP.group = +gr.value; try { localStorage.setItem('rn-pdf', JSON.stringify(PDFP)); } catch (e) {}
+    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); const gr = document.querySelector('[name=pdfg]:checked'); if (gr) PDFP.group = +gr.value; try { localStorage.setItem('rn-pdf2', JSON.stringify(PDFP)); } catch (e) {}
     const ids = multi ? [...document.querySelectorAll('[data-pid]:checked')].map(c => c.dataset.pid) : [r.id];
     const off = new Set([...document.querySelectorAll('[data-fk]:not(:checked)')].map(c => c.dataset.fk));
     const sel = $('#pdfVer')?.value, items = [];
