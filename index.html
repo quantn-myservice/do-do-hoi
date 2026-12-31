@@ -1080,6 +1080,7 @@ function pdfImg(im, w, h) {
   });
 }
 async function pdfBuild(items, o) {
+  o = { ...o, mode: o.mode === 'tbl' ? 'tbl' : 'ind' };
   const L = await pdfLoad(), doc = new L.jsPDF({ unit: 'pt', format: 'a4', compress: true });
   doc.addFileToVFS('BVP-R.ttf', L.reg); doc.addFont('BVP-R.ttf', 'BVP', 'normal'); doc.addFileToVFS('BVP-B.ttf', L.bold); doc.addFont('BVP-B.ttf', 'BVP', 'bold');
   /* K < 1: dàn trang trên khổ ảo lớn hơn rồi thu nhỏ về A4 (dùng cho "Vừa 1 trang") */
@@ -1098,14 +1099,30 @@ async function pdfBuild(items, o) {
   const need = h => { if (y + h > BOT) newPage(); };
   const h2 = t => { need(54); y += 12; font(1, 13, ACC); doc.text(T(t), M, y + 11); y += 20; stroke(LN); doc.line(M, y, W - M, y); y += 10; };
   const money = n => T(fmtMoney(n));
+  /* Thẻ công thức (xếp cạnh nhau trên cùng một hàng khi cần tiết kiệm chỗ). draw=false chỉ đo chiều cao */
+  const cardLayout = (r, it, x0, w, draw) => {
+    const v = it.v, t = stats(v.ings), yq = parseQty(v.yield?.qty), un = v.yield?.unit || 'phần', P = 9, qW = 64, nW = w - 2 * P - qW - 4, tx = (a, x, yy, op) => { if (draw) doc.text(a, x, yy, op); };
+    let cy = y + 9;
+    font(1, 11, ACC); tx(wrap(formName(r, v.form || ''), w - 2 * P)[0], x0 + P, cy + 10); cy += 18;
+    if (yq) { font(0, 8.5, MUT); tx(T('Làm ra ' + fmtQty(yq) + ' ' + un), x0 + P, cy + 6); cy += 13; }
+    if (o.ing && t.rows.length) {
+      font(1, 7, MUT); tx('NGUYÊN LIỆU', x0 + P, cy + 8, { charSpace: .4 }); tx('SỐ LƯỢNG', x0 + w - P, cy + 8, { align: 'right', charSpace: .4 }); cy += 13;
+      t.rows.forEach(x => { font(1, 9.5, INK); const nl = wrap(x.i.name || '-', nW), rh = nl.length * 12 + 5; nl.forEach((l, i) => tx(l, x0 + P, cy + 9 + i * 12)); font(0, 9.5, INK); tx(T(x.q == null ? '-' : fmtQty(x.q) + ' ' + (x.i.unit || '')).trim(), x0 + w - P, cy + 9, { align: 'right' }); cy += rh; if (draw) { stroke(LN); doc.line(x0 + P, cy - 2, x0 + w - P, cy - 2); } });
+    }
+    if (o.price && t.hasCost) { cy += 4; font(1, 9.5, ACC); tx(T('Chi phí cả mẻ: ' + fmtMoney(t.cost)), x0 + P, cy + 9); cy += 14; if (yq) { font(0, 8.5, MUT); tx(T('1 ' + un + ': ' + fmtMoney(t.cost / yq)), x0 + P, cy + 6); cy += 12; } }
+    const st2 = o.steps ? stepsOf(v) : [];
+    if (st2.length) { cy += 6; font(1, 7, MUT); tx('CÁCH LÀM', x0 + P, cy + 8, { charSpace: .4 }); cy += 13; st2.forEach((q, i) => { font(0, 9.5, INK); const ls = wrap((i + 1) + '. ' + q, w - 2 * P); ls.forEach((l, k) => tx(l, x0 + P, cy + 9 + k * 12)); cy += ls.length * 12 + 4; }); }
+    return cy + 8 - y;
+  };
   const stepsOf = v => String(v.steps || '').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
-  const groups = []; items.forEach(it => { const last = groups[groups.length - 1]; if (o.group && last && last[0].r.id === it.r.id) last.push(it); else groups.push([it]); });
+  const groups = []; items.forEach(it => { const last = groups[groups.length - 1]; if (last && last[0].r.id === it.r.id) last.push(it); else groups.push([it]); });
   const tooLong = [], ks = groups.map(() => o._k || 1);
   if (o.fit && !o._k) {
     for (let gi = 0; gi < groups.length; gi++) {
       let best = 0;
-      for (const img of [1, 0]) { for (let k = 1; k >= 0.84; k -= 0.03) { await pdfBuild(groups[gi], { ...o, fit: 0, _k: k, img: o.img && img }); if (pdfBuild.lastPages === 1) { best = { k, img }; break; } } if (best) break; }
-      if (best) { ks[gi] = best.k; if (!best.img) groups[gi].noImg = 1; } else tooLong.push(groups[gi][0].r.name);
+      const multi = groups[gi].length > 1 && o.mode !== 'tbl';
+      for (const img of [1, 0]) { for (let k = 1; k >= 0.84 && !best; k -= 0.03) for (const cards of (multi ? [0, 1] : [0])) { await pdfBuild(groups[gi], { ...o, fit: 0, _k: k, _cards: cards, img: o.img && img }); if (pdfBuild.lastPages === 1) { best = { k, img, cards }; break; } } if (best) break; }
+      if (best) { ks[gi] = best.k; if (!best.img) groups[gi].noImg = 1; if (best.cards) groups[gi].cards = 1; } else tooLong.push(groups[gi][0].r.name);
     }
   }
   const nToc = groups.length >= 3 ? Math.ceil(groups.length / 28) : 0, starts = [];
@@ -1137,7 +1154,15 @@ async function pdfBuild(items, o) {
       const ih = 205, data = await pdfImg(cv, CW, ih);
       if (data) { need(ih + 16); doc.saveGraphicsState(); doc.roundedRect(M, y, CW, ih, 12, 12, null); doc.clip(); doc.discardPath(); doc.addImage(data, 'JPEG', M, y, CW, ih); doc.restoreGraphicsState(); stroke(LN); doc.roundedRect(M, y, CW, ih, 12, 12, 'S'); y += ih + 14; }
     }
-    if (g.length > 1 && o.ing) {
+    const cardsMode = g.length > 1 && o.mode !== 'tbl' && (o._cards || g.cards);
+    if (cardsMode) {
+      const cols = Math.min(g.length, 3), gap = 10, w = (CW - gap * (cols - 1)) / cols; y += 10;
+      for (let a = 0; a < g.length; a += cols) {
+        const row = g.slice(a, a + cols), rh = Math.max(...row.map(it => cardLayout(r, it, M, w, false))); need(rh + 10);
+        row.forEach((it, c) => { const x0 = M + c * (w + gap); fill(BEI); stroke(LN); doc.roundedRect(x0, y, w, rh, 8, 8, 'FD'); cardLayout(r, it, x0, w, true); }); y += rh + 10;
+      }
+    }
+    if (g.length > 1 && o.ing && o.mode === 'tbl') {
       /* Gom: một bảng chung. Cột đầu là nguyên liệu, các cột sau là từng công thức; công thức không dùng thì để trống */
       const sts = g.map(it => stats(it.v.ings)), keys = [], names = {};
       sts.forEach(t => t.rows.forEach(x => { const kk = norm(x.i.name || ''); if (kk && !keys.includes(kk)) { keys.push(kk); names[kk] = x.i.name; } }));
@@ -1161,7 +1186,8 @@ async function pdfBuild(items, o) {
     }
     for (let k = 0; k < g.length; k++) {
     v = g[k].v; st = stats(v.ings); yq = parseQty(v.yield?.qty); un = v.yield?.unit || 'phần';
-    if (g.length > 1) continue;
+    if (cardsMode || (g.length > 1 && o.mode === 'tbl')) continue;
+    if (g.length > 1) { need(70); y += 16; fill(ACC); doc.roundedRect(M, y, CW, 28, 7, 7, 'F'); font(1, 12.5, [255, 255, 255]); doc.text(wrap('Công thức ' + (k + 1) + ': ' + formName(r, v.form || ''), CW - 24)[0], M + 14, y + 18.5); y += 32; if (yq) { font(0, 9.5, MUT); doc.text(T('Làm ra ' + fmtQty(yq) + ' ' + un), M, y + 8); y += 14; } }
     // Nguyên liệu
     if (o.ing && st.rows.length) {
       h2('Nguyên liệu');
@@ -1190,7 +1216,7 @@ async function pdfBuild(items, o) {
       y += h + 8; if (st.missing.length) { font(0, 8.5, MUT); wrap('Chưa có giá: ' + st.missing.join(', '), CW).forEach(l => { need(12); doc.text(l, M, y + 8); y += 12; }); }
     }
     // Cách làm
-    const steps = o.steps && g.length < 2 ? stepsOf(v) : [];
+    const steps = o.steps && !(g.length > 1 && o.mode === 'tbl') ? stepsOf(v) : [];
     if (steps.length) {
       h2('Cách làm');
       steps.forEach((s, i) => {
@@ -1201,7 +1227,7 @@ async function pdfBuild(items, o) {
     }
     }
     // Gom: cách làm viết một lần ở dưới các công thức; công thức nào khác thì ghi sự khác nhau
-    if (o.steps && g.length > 1) {
+    if (o.steps && g.length > 1 && o.mode === 'tbl') {
       const lines = it => stepsOf(it.v), base = lines(g[0]);
       if (g.some(it => lines(it).length)) {
         h2('Cách làm');
@@ -1285,14 +1311,14 @@ function pdfOpen(multi) {
   const fchk = x => { const fs = formsOf(x); return fs.length > 1 ? `<div class="pdff" style="margin:2px 0 6px 24px">${fs.map(f => `<label class="sm" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fk="${x.id}|${esc(f.id)}" checked> <span>${esc(f.name)}</span></label>`).join('')}</div>` : ''; };
   modal(`<h2>Xuất PDF</h2>
     ${multi ? `<label class="sm" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pdfAll" checked><b>Tất cả (${list.length})</b></label><div class="pdfl">${list.map(x => `<label class="sm"><input type="checkbox" data-pid="${x.id}" checked> <span>${esc(x.name)}</span></label>${fchk(x)}`).join('')}</div>` : (formsOf(r).length > 1 ? `<div class="sm" style="margin-bottom:6px"><b>Công thức của món (${formsOf(r).length})</b></div>${fchk(r).replace('margin:2px 0 6px 24px', 'margin:0 0 6px')}` : '')}
-    ${(multi ? list : [r]).some(x => formsOf(x).length > 1) ? `<div class="sm" style="margin:10px 0 4px"><b>Món nhiều công thức</b></div><label class="sm" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="pdfg" value="1"${PDFP.group ? ' checked' : ''} style="margin-top:3px"> <span><b>Gom</b>: các công thức của món in cùng nhau, ảnh, thông tin và ghi chú dùng chung</span></label><label class="sm" style="display:flex;gap:8px;align-items:flex-start;margin-top:4px"><input type="radio" name="pdfg" value="0"${PDFP.group ? '' : ' checked'} style="margin-top:3px"> <span><b>Tách</b>: mỗi công thức in riêng một phần</span></label>` : ''}
+    ${(multi ? list : [r]).some(x => formsOf(x).length > 1) ? `<div class=\"sm\" style=\"margin:10px 0 4px\"><b>Cách in món nhiều công thức</b></div><label class=\"sm\" style=\"display:flex;gap:8px;align-items:flex-start\"><input type=\"radio\" name=\"pdfg\" value=\"ind\"${PDFP.mode === 'tbl' ? '' : ' checked'} style=\"margin-top:3px\"> <span><b>Cách 1 · Độc lập</b>: mỗi công thức một khối riêng. Chọn “Vừa 1 trang” thì xếp thành thẻ cạnh nhau cho tiết kiệm chỗ</span></label><label class=\"sm\" style=\"display:flex;gap:8px;align-items:flex-start;margin-top:4px\"><input type=\"radio\" name=\"pdfg\" value=\"tbl\"${PDFP.mode === 'tbl' ? ' checked' : ''} style=\"margin-top:3px\"> <span><b>Cách 2 · Bảng chung</b>: nguyên liệu ở cột đầu, mỗi công thức một cột, cách làm gộp ở dưới</span></label>` : ''}
     <div class="pdfo">${PDF_OPTS.map(([k, l]) => `<label class="sm"><input type="checkbox" data-o="${k}"${PDFP[k] ? ' checked' : ''}> ${l}</label>`).join('')}</div>
     ${multi ? '' : `<label class="sm" style="display:block;margin-top:12px">Phiên bản${formsOf(r).length > 1 ? ' của “' + esc(formName(r, fid(r))) + '” (công thức khác dùng bản đang dùng)' : ''}</label><select id="pdfVer">${vs.map(v => `<option value="${v.id}"${v.id === cv?.id ? ' selected' : ''}>v${v.no} · ${fmtDay(v.createdAt)}${isMain(r, v) ? ' · đang dùng' : ''}</option>`).join('')}</select>`}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mmClose">Huỷ</button><button class="btn pri" id="pdfGo">Xuất</button></div>`);
   const all = $('#pdfAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pid]').forEach(c => { c.checked = all.checked; c.dispatchEvent(new Event('change')); });
   document.querySelectorAll('[data-pid]').forEach(c => c.addEventListener('change', () => document.querySelectorAll(`[data-fk^="${c.dataset.pid}|"]`).forEach(f => { f.checked = c.checked; })));
   $('#pdfGo').onclick = async () => {
-    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); const gr = document.querySelector('[name=pdfg]:checked'); if (gr) PDFP.group = +gr.value; try { localStorage.setItem('rn-pdf2', JSON.stringify(PDFP)); } catch (e) {}
+    document.querySelectorAll('[data-o]').forEach(c => { PDFP[c.dataset.o] = c.checked ? 1 : 0; }); const gr = document.querySelector('[name=pdfg]:checked'); if (gr) PDFP.mode = gr.value; try { localStorage.setItem('rn-pdf2', JSON.stringify(PDFP)); } catch (e) {}
     const ids = multi ? [...document.querySelectorAll('[data-pid]:checked')].map(c => c.dataset.pid) : [r.id];
     const off = new Set([...document.querySelectorAll('[data-fk]:not(:checked)')].map(c => c.dataset.fk));
     const sel = $('#pdfVer')?.value, items = [];
