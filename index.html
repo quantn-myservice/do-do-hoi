@@ -2167,8 +2167,10 @@ CHỈ trả về MỘT đối tượng JSON, không viết gì ngoài JSON: {"re
 3. {"type":"create_recipe","name":"","category":"","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["Phần 1:","1. bước","2. bước","","Phần 2:","1. bước"],"notes":"","provided":["steps","notes","yield"],"sources":[{"title":"","url":""}]}: thêm công thức mới. Mảng steps là các DÒNG: giữ số thứ tự và tiêu đề phần người dùng viết, \"\" để cách dòng, không tự đánh số lại. Nếu người dùng đã đưa cách làm / ghi chú / sản lượng thì CHÉP NGUYÊN VĂN, không diễn đạt lại, và đưa tên trường đó vào "provided". Trường nào do bạn tìm hoặc tự soạn thì KHÔNG đưa vào "provided". Khi người dùng đưa dữ liệu: giữ ĐẦY ĐỦ mọi thông tin liên quan (mẹo, bảo quản, biến thể, thông số lò / khuôn, giá, thương hiệu, phần phụ…), đưa vào notes / note nguyên liệu / chính bước đó, không tóm tắt làm mất chi tiết; chỉ bỏ phần hoàn toàn không liên quan (quảng cáo, menu, lời chào).
 4. {"type":"update_materials","materials":[{"name":"","price":số VND cho 1 unit,"unit":"kg|lít|quả|gói|…","perG":null,"dens":null,"note":"","source":"link nếu có","estimated":true}]}: thêm hoặc đổi giá nguyên vật liệu. Dùng đúng tên đã có trong bảng khi sửa.
 5. {"type":"add_images","recipeId":"id","images":[{"url":"link trực tiếp tới ảnh","page":"link trang chứa ảnh"}]}: thêm ảnh sản phẩm tìm được trên web.
+6. {"type":"add_form","recipeId":"id","name":"tên công thức mới, vd Cách 2","yield":{"qty":số,"unit":""},"ingredients":[{"name":"","qty":số hoặc null,"unit":"","note":""}],"steps":["bước 1"],"notes":""}: thêm MỘT CÔNG THỨC KHÁC (một tab) vào món đã có, khi món đó có nhiều cách làm / biến thể.
+Một món có thể có nhiều công thức (tab). Dữ liệu cho bạn thấy từng công thức đánh số 1, 2, 3… Khi sửa món nhiều công thức, thêm "form":số thứ tự công thức cần sửa vào edit_recipe (bỏ trống = công thức người dùng đang xem). Khi tạo món mới mà người dùng đưa NHIỀU công thức khác nhau của cùng một món: đặt "variant" là tên công thức đầu tiên và "variants":[{"variant":"tên","yield":{"qty":số,"unit":""},"ingredients":[],"steps":[],"notes":""}] cho các công thức còn lại; chỉ tách khi thật sự là các công thức khác nhau.
 Quy tắc:
-- Mọi thao tác ghi (loại 2 đến 5) chỉ là ĐỀ XUẤT: người dùng sẽ xem thẻ xem trước rồi bấm Xác nhận hoặc Bỏ qua. Trong reply hãy nói "mình đề xuất", đừng nói là đã làm xong.
+- Mọi thao tác ghi (loại 2 đến 6) chỉ là ĐỀ XUẤT: người dùng sẽ xem thẻ xem trước rồi bấm Xác nhận hoặc Bỏ qua. Trong reply hãy nói "mình đề xuất", đừng nói là đã làm xong.
 - Chỉ đề xuất thao tác khi người dùng thật sự muốn thay đổi dữ liệu. Câu hỏi, phân tích, tìm hiểu thì chỉ trả lời, để actions rỗng.
 - Dùng đúng recipeId trong danh sách. Chỉ đổi đúng phần được yêu cầu, giữ nguyên phần còn lại.
 - KHÔNG bịa và KHÔNG tự thêm dữ liệu: chỉ dùng dữ liệu người dùng đưa hoặc đã có trong app. Không tự thêm nguyên liệu, bước, giá, số liệu; không có giá thì để trống / không đề xuất giá. Chỉ tìm trên web khi người dùng yêu cầu rõ ràng. Không bịa đường link. Khi có dùng kết quả tìm kiếm web, ghi nguồn (link thật) trong reply hoặc trong trường sources / source. Giá tìm trên mạng đặt estimated=true; giá do chính người dùng nói đặt estimated=false.
@@ -2177,10 +2179,13 @@ Quy tắc:
 - Nếu có ảnh hoặc PDF đính kèm, đọc nội dung như một phần yêu cầu.
 - Trả lời đơn giản, dễ hiểu, không dùng dấu gạch dài.`;
 const AG_CHIPS = ['Phân tích công thức đang mở', 'Công thức nào đang có giá thành cao nhất?', 'Tìm giá hiện nay của bơ lạt và sữa tươi', 'Gợi ý công thức bánh flan caramel và thêm vào sổ'];
-const recipeFull = (r, v) => `=== ${r.name} (id=${r.id}) ===\n${versionText(r, v)}\nJSON: ${recipeJSON(r, v)}`;
+const recipeFull = (r, v) => {
+  const fs = formsOf(r); if (fs.length < 2) return `=== ${r.name} (id=${r.id}) ===\n${versionText(r, v)}\nJSON: ${recipeJSON(r, v)}`;
+  return `=== ${r.name} (id=${r.id}) · có ${fs.length} công thức ===\n` + fs.map((f, i) => { const fv = v && (v.form || '') === f.id ? v : mainOf(r, f.id); return fv ? `--- Công thức số ${i + 1}: ${f.name}${v && fv.id === v.id ? ' [đang xem]' : ''} ---\n${versionText(r, fv)}\nJSON: ${recipeJSON(r, fv)}` : ''; }).filter(Boolean).join('\n\n');
+};
 function recipeBrief(r) {
   const v = mainV(r), st = v ? stats(v.ings) : null, yq = parseQty(v?.yield?.qty), un = v?.yield?.unit || 'phần';
-  return `- id=${r.id} | ${r.name} | ${r.category || 'chưa phân loại'} | ${v ? 'v' + v.no : 'chưa có bản'}${r.archived ? ' | đã lưu trữ' : ''}${v && yq ? ` | làm ra ${fmtQty(yq)} ${v.yield.unit || ''}` : ''}${st && st.hasCost ? ` | giá cả mẻ ${fmtMoney(st.cost)}${yq ? `, giá 1 ${un} ${fmtMoney(st.cost / yq)}` : ''}` : ''} | nguyên liệu: ${v ? v.ings.map(i => i.name).join(', ') : ''}`;
+  return `- id=${r.id} | ${r.name}${formsOf(r).length > 1 ? ` (${formsOf(r).length} công thức: ${formsOf(r).map(f => f.name).join(' / ')})` : ''} | ${r.category || 'chưa phân loại'} | ${v ? 'v' + v.no : 'chưa có bản'}${r.archived ? ' | đã lưu trữ' : ''}${v && yq ? ` | làm ra ${fmtQty(yq)} ${v.yield.unit || ''}` : ''}${st && st.hasCost ? ` | giá cả mẻ ${fmtMoney(st.cost)}${yq ? `, giá 1 ${un} ${fmtMoney(st.cost / yq)}` : ''}` : ''} | nguyên liệu: ${v ? v.ings.map(i => i.name).join(', ') : ''}`;
 }
 const matBrief = m => `- ${m.name}: ${m.price != null ? fmtMoney(m.price) + ' / ' + m.unit : 'chưa có giá'}${m.ppb != null ? ' (giá chuẩn ' + fmtPpb(m) + ')' : ''}${m.est ? ' [ước tính]' : ''}`;
 function agentCtx(text) {
@@ -2201,12 +2206,15 @@ function prepActions(list) {
     if (!a || typeof a !== 'object') return; const id = uid();
     if (a.type === 'edit_recipe') {
       const r = R(String(a.recipeId || '')) || (UI.page === 'recipes' ? cur() : null); if (!r || !Array.isArray(a.ingredients) || !a.ingredients.length) return;
-      const base = r === cur() ? viewedV(r) : mainV(r); if (!base) return;
+      const fn = parseInt(a.form, 10), ff = fn > 0 ? formsOf(r)[fn - 1] : null, base = ff ? mainOf(r, ff.id) : (r === cur() ? viewedV(r) : mainV(r)); if (!base) return;
       out.push({ id, type: 'edit_recipe', status: 'pending', recipeId: r.id, baseId: base.id, pv: versionFromAI(r, base, a), changeNote: String(a.changeNote || '') });
     } else if (a.type === 'create_recipe') {
       if (!a.name || !Array.isArray(a.ingredients) || !a.ingredients.length) return;
       const src = cleanSources(a.sources);
-      out.push({ id, type: 'create_recipe', status: 'pending', data: { name: String(a.name), category: String(a.category || ''), yield: a.yield, ingredients: a.ingredients, steps: a.steps, notes: String(a.notes || ''), sources: src, prov: agentProv(a, src), changeNote: agentNote(a, src) } });
+      out.push({ id, type: 'create_recipe', status: 'pending', data: { name: String(a.name), variant: String(a.variant || ''), alts: (Array.isArray(a.variants) ? a.variants : []).filter(x => x && Array.isArray(x.ingredients) && x.ingredients.length).slice(0, 5), category: String(a.category || ''), yield: a.yield, ingredients: a.ingredients, steps: a.steps, notes: String(a.notes || ''), sources: src, prov: agentProv(a, src), changeNote: agentNote(a, src) } });
+    } else if (a.type === 'add_form') {
+      const r = R(String(a.recipeId || '')) || (UI.page === 'recipes' ? cur() : null); if (!r || !Array.isArray(a.ingredients) || !a.ingredients.length) return;
+      out.push({ id, type: 'add_form', status: 'pending', recipeId: r.id, data: { name: String(a.name || '').trim() || 'Công thức ' + (formsOf(r).length + 1), yield: a.yield, ingredients: a.ingredients, steps: a.steps, notes: String(a.notes || '') } });
     } else if (a.type === 'update_materials') {
       const items = parseMatItems(a.materials); if (items.length) out.push({ id, type: 'update_materials', status: 'pending', items });
     } else if (a.type === 'add_images') {
@@ -2266,6 +2274,11 @@ function agentConfirm(mi, aid) {
       ensureMaterials(r, a.pv).catch(() => {});
     } else if (a.type === 'create_recipe') {
       const r = recipeFromAI(a.data); S.recipes.push(r); a.newId = r.id; UI.filter = 'active'; afterNewRecipe(r);
+    } else if (a.type === 'add_form') {
+      const r = R(a.recipeId); if (!r) throw new Error('Công thức này không còn nữa.'); const d = a.data, f = uid(), fs = formsOf(r);
+      const dd = { fromId: null, form: f, sources: [], yq: fmtIn(parseQty(d.yield?.qty)), yu: String(d.yield?.unit || ''), steps: Array.isArray(d.steps) ? d.steps.join('\n') : String(d.steps || ''), notes: d.notes || '', changeNote: '', baseId: null, ings: d.ingredients.map(i => ({ id: uid(), name: String(i.name || ''), qty: fmtIn(parseQty(i.qty)), unit: String(i.unit || ''), price: '', note: String(i.note || '') })) };
+      r.forms = fs.map(x => ({ id: x.id, name: x.name })); r.forms.push({ id: f, name: d.name }); const v = draftToVersion(r, dd); v.changeNote = 'Thêm công thức'; r.versions.push(v); setMainOf(r, v); r.updatedAt = Date.now();
+      (UI.form = UI.form || {})[r.id] = f; UI.viewVer = v.id; a.no = v.no; ensureMaterials(r, v).catch(() => {});
     } else if (a.type === 'update_materials') {
       a.items.forEach(upsertMaterial);
     } else if (a.type === 'add_images') {
@@ -2286,11 +2299,14 @@ function agCard(mi, a) {
     if (r && base) { const d = diffHtml(base, a.pv), c0 = stats(base.ings), c1 = stats(a.pv.ings); body = `<div>${d.changed ? d.html : '<div class="sm mut">Không có gì thay đổi.</div>'}</div>${c0.hasCost && c1.hasCost && d.changed ? `<div class="sm" style="margin-top:6px">Giá cả mẻ: ${fmtMoney(c0.cost)} → <b>${fmtMoney(c1.cost)}</b></div>` : ''}`; }
   } else if (a.type === 'create_recipe') {
     const d = a.data, miss = d.ingredients.filter(i => i.name && !matFor(String(i.name)));
-    title = `Thêm công thức mới: ${d.name}`;
+    title = `Thêm công thức mới: ${d.name}${d.alts && d.alts.length ? ` (${d.alts.length + 1} công thức)` : ''}`;
     body = `<div class="xs mut">${esc(d.category || 'Chưa phân loại')}${d.yield?.qty ? ' · làm ra ' + fmtQty(parseQty(d.yield.qty)) + ' ' + esc(d.yield.unit || '') : ''}</div>
       <div class="sm" style="margin:6px 0">${d.ingredients.map(i => `${esc(i.name)} ${fmtQty(parseQty(i.qty))} ${esc(i.unit || '')}`.trim()).join(', ')}</div>
       <div class="xs mut">${(Array.isArray(d.steps) ? d.steps : String(d.steps || '').split('\n')).filter(Boolean).length} bước làm</div>
       ${miss.length ? `<div class="xs" style="margin-top:6px;color:var(--warn)">Chưa có giá: ${esc(miss.map(i => i.name).join(', '))}.</div>` : ''}`;
+  } else if (a.type === 'add_form') {
+    const r = R(a.recipeId), d = a.data; title = `Thêm công thức “${d.name}” cho: ${r ? r.name : '(đã xoá)'}`;
+    body = `<div class="sm" style="margin:6px 0">${d.ingredients.map(i => `${esc(i.name)} ${fmtQty(parseQty(i.qty))} ${esc(i.unit || '')}`.trim()).join(', ')}</div><div class="xs mut">${(Array.isArray(d.steps) ? d.steps : String(d.steps || '').split('\n')).filter(Boolean).length} bước làm</div>`;
   } else if (a.type === 'update_materials') {
     title = `Cập nhật ${a.items.length} nguyên vật liệu`;
     body = `<div class="tw"><table class="vt"><thead><tr><th>Tên</th><th class="num">Giá cũ</th><th class="num">Giá mới</th></tr></thead><tbody>${a.items.map(x => { const o = matFor(x.name); return `<tr><td><b>${esc(x.name)}</b>${o ? '' : ' <span class="tag">mới</span>'}${x.est ? ' <span class="tag warn">ước tính</span>' : ''}</td><td class="num mut">${o && o.price != null ? fmtMoney(o.price) + ' / ' + esc(o.unit) : '-'}</td><td class="num"><b>${fmtMoney(x.price)}</b> / ${esc(x.unit)}</td></tr>`; }).join('')}</tbody></table></div>`;
