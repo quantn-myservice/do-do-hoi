@@ -78,10 +78,16 @@ textarea{resize:vertical;min-height:90px}
 .tabs button{border:0;background:none;padding:10px 16px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
 .tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
 .ftabs{display:flex;gap:6px;overflow:auto;margin:0 0 12px;padding-bottom:2px}
-.ftabs button{flex:none;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
-.ftabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.ftabs button.add{border-style:dashed;font-weight:500}
-.ftabs button:disabled{opacity:.55}
+.ftabs>button{flex:none;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+.ftabs>button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.ftabs>button.add{border-style:dashed;font-weight:500}
+.ftabs>button:disabled{opacity:.55}
+.fchip{flex:none;display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--card,#fff);overflow:hidden}
+.fchip .dgh{min-width:26px;width:26px;height:32px;border-radius:0}.fchip .dgh .i{width:13px;height:13px}
+.fchip>button:not(.dgh){border:0;background:none;padding:6px 14px 6px 2px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+.fchip.on{background:var(--acc);border-color:var(--acc)}.fchip.on .dgh,.fchip.on>button{color:#fff}
+.frow{display:flex;align-items:center}.frow>.fi,.frow>.fr{flex:1;min-width:0;width:auto}.frow .dgh{min-width:28px;width:28px;height:36px}
+.item{position:relative}.item .dgh.rh{position:absolute;top:4px;right:4px;min-width:30px;width:30px;height:30px;background:rgba(255,255,255,.88);border-radius:8px;z-index:2}
 .body{padding:20px 22px 60px;max-width:1000px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
 table{border-collapse:collapse;width:100%}
@@ -668,8 +674,9 @@ const vwSave = () => { try { localStorage.setItem('rn-view', JSON.stringify(VW))
 function recipeItem(r) {
   const v = mainV(r), st = v ? stats(v.ings) : null, cv = coverOf(r), yq = parseQty(v?.yield?.qty), un = v?.yield?.unit || 'phần';
   const cost = st && st.hasCost ? { all: fmtMoney(st.cost) + (st.est ? ' (ước tính)' : ''), one: yq ? fmtMoney(st.cost / yq) : '' } : null;
-  if (VW.vw === 'row') return `<div class="item" data-act="sel" data-id="${r.id}">${cv ? `<img class="rth" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="rth">${icoSvg('image')}</div>`}<div class="rm"><b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân nhóm')}${v ? ' · v' + v.no : ''}</span></div>${cost && cost.one ? `<div class="rp"><b>${cost.one}</b><div class="mut">1 ${esc(un)}</div></div>` : cost ? `<div class="rp"><b>${cost.all}</b></div>` : ''}</div>`;
-  return `<div class="item" data-act="sel" data-id="${r.id}">${cv ? `<img class="cover" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="cover ph">${icoSvg('image')}</div>`}<b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân loại')} · ${v ? 'v' + v.no : r.draft ? 'đang soạn' : 'trống'} · ${fmtDay(r.updatedAt)}</span>${cost ? `<span class="xs">Cả mẻ <b>${cost.all}</b></span>${cost.one ? `<span class="xs">1 ${esc(un)} <b>${cost.one}</b></span>` : ''}` : ''}</div>`;
+  const hd = dgHandle('rec').replace('dgh"', 'dgh rh"');
+  if (VW.vw === 'row') return `<div class="item" data-rk="${r.id}" data-act="sel" data-id="${r.id}">${hd}${cv ? `<img class="rth" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="rth">${icoSvg('image')}</div>`}<div class="rm"><b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân nhóm')}${v ? ' · v' + v.no : ''}</span></div>${cost && cost.one ? `<div class="rp"><b>${cost.one}</b><div class="mut">1 ${esc(un)}</div></div>` : cost ? `<div class="rp"><b>${cost.all}</b></div>` : ''}</div>`;
+  return `<div class="item" data-rk="${r.id}" data-act="sel" data-id="${r.id}">${hd}${cv ? `<img class="cover" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="cover ph">${icoSvg('image')}</div>`}<b>${r.fav ? '★ ' : ''}${esc(r.name)}</b><span class="xs mut">${esc(r.category || 'Chưa phân loại')} · ${v ? 'v' + v.no : r.draft ? 'đang soạn' : 'trống'} · ${fmtDay(r.updatedAt)}</span>${cost ? `<span class="xs">Cả mẻ <b>${cost.all}</b></span>${cost.one ? `<span class="xs">1 ${esc(un)} <b>${cost.one}</b></span>` : ''}` : ''}</div>`;
 }
 const catFilterHtml = () => `<select data-f="catFilter" aria-label="Nhóm món" class="catf"><option value="">Tất cả nhóm</option>${catList().map(c => `<option value="${esc(c.name)}"${UI.cat && norm(c.name) === norm(UI.cat) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="@none"${UI.cat === '@none' ? ' selected' : ''}>Chưa phân nhóm</option></select>`;
 function recipeCards() {
@@ -677,7 +684,7 @@ function recipeCards() {
   let list = S.recipes.filter(r => UI.filter === 'arch' ? r.archived : !r.archived && (UI.filter !== 'fav' || r.fav));
   if (UI.cat && VW.grp !== 'cat') list = list.filter(r => UI.cat === '@none' ? !(r.category || '').trim() : norm(r.category) === norm(UI.cat));
   if (q) list = list.filter(r => norm([r.name, r.category, r.tags.join(' '), ...r.versions.flatMap(v => v.ings.map(i => i.name))].join(' ')).includes(q));
-  list.sort((a, b) => b.updatedAt - a.updatedAt);
+  list.sort(recCmp);
   if (!list.length) return `<div class="empty sm" style="grid-column:1/-1">${S.recipes.length ? 'Trống.' : 'Chưa có công thức nào.<br><br><button class="btn pri" data-act="newRecipe">＋ Công thức mới</button> <button class="btn" data-act="sample">Thêm công thức mẫu để xem thử</button>'}</div>`;
   if (VW.grp !== 'cat') return list.map(recipeItem).join('');
   const names = catList().map(c => c.name), by = new Map();
@@ -713,7 +720,7 @@ function bannerHtml() {
 function formBar(r) {
   const fs = formsOf(r), cf = fid(r), ro = RO(), ed = UI.editing, canAdd = !ro && !ed && UI.tab === 'view';
   if (fs.length < 2 && !canAdd) return '';
-  return `<div class="ftabs">${fs.length > 1 ? fs.map(f => `<button class="${f.id === cf ? 'on' : ''}" data-act="formSel" data-id="${esc(f.id)}"${ed ? ' disabled' : ''}>${esc(f.name)}</button>`).join('') : ''}${canAdd ? `<button class="add" data-act="formAdd">＋ ${fs.length > 1 ? 'Thêm' : 'Công thức khác'}</button>` : ''}${fs.length > 1 && !ro && !ed ? `<button class="add" data-act="formMenu" aria-label="Quản lý công thức" title="Đổi tên, xoá, di chuyển">⋯</button>` : ''}</div>`;
+  return `<div class="ftabs">${fs.length > 1 ? fs.map(f => ro || ed ? `<button class="${f.id === cf ? 'on' : ''}" data-act="formSel" data-id="${esc(f.id)}"${ed ? ' disabled' : ''}>${esc(f.name)}</button>` : `<span class="fchip${f.id === cf ? ' on' : ''}" data-rk="${esc(f.id)}">${dgHandle('form', 'Kéo để đổi thứ tự công thức')}<button data-act="formSel" data-id="${esc(f.id)}">${esc(f.name)}</button></span>`).join('') : ''}${canAdd ? `<button class="add" data-act="formAdd">＋ ${fs.length > 1 ? 'Thêm' : 'Công thức khác'}</button>` : ''}${fs.length > 1 && !ro && !ed ? `<button class="add" data-act="formMenu" aria-label="Quản lý công thức" title="Đổi tên, xoá, di chuyển">⋯</button>` : ''}</div>`;
 }
 function renderMain() {
   const m = $('#main'); if (!m) return; const sc = m.scrollTop; const r = cur();
@@ -1038,13 +1045,14 @@ function flyGroups() {
 function flyItems(key) {
   let l = S.recipes.filter(r => !r.archived);
   if (key === '@none') l = l.filter(r => !(r.category || '').trim()); else if (key !== '@all') l = l.filter(r => norm(r.category) === norm(key));
-  return l.sort((a, b) => b.updatedAt - a.updatedAt);
+  return l.sort(recCmp);
 }
 /* mức đang đứng được nhớ theo thiết bị: null = menu chính, {lvl:2} = nhóm món, {lvl:3,key} = công thức của nhóm */
 const dnSet = v => { UI.dn = v; try { v ? localStorage.setItem('rn-dn', JSON.stringify(v)) : localStorage.removeItem('rn-dn'); } catch (e) {} };
 (() => { try { const v = JSON.parse(localStorage.getItem('rn-dn') || 'null'); if (v && (v.lvl === 2 || (v.lvl === 3 && v.key))) { UI.dn = v; if (v.lvl === 3) UI.cat = v.key === '@all' ? '' : v.key; } } catch (e) {} })();
-const fiHtml = g => `<button class="fi${UI.page === 'recipes' && (UI.cat || '@all') === g.key ? ' on' : ''}" data-act="flyCat" data-id="${esc(g.key)}"><span class="fl">${esc(g.label)}</span><span class="tag">${g.n}</span>${icoSvg('right')}</button>`;
-const frHtml = r => { const cv = coverOf(r); return `<button class="fr${UI.sel === r.id ? ' on' : ''}" data-act="flyRec" data-id="${r.id}">${cv ? `<img class="fth" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="fth"></span>`}<span class="fl">${r.fav ? '★ ' : ''}${esc(r.name)}</span></button>`; };
+const fiBtn = g => `<button class="fi${UI.page === 'recipes' && (UI.cat || '@all') === g.key ? ' on' : ''}" data-act="flyCat" data-id="${esc(g.key)}"><span class="fl">${esc(g.label)}</span><span class="tag">${g.n}</span>${icoSvg('right')}</button>`;
+const fiHtml = g => g.key === '@all' || g.key === '@none' || RO() ? fiBtn(g) : `<div class="frow" data-rk="${esc(g.key)}">${dgHandle('flycat')}${fiBtn(g)}</div>`;
+const frHtml = r => { const cv = coverOf(r); const b = `<button class="fr${UI.sel === r.id ? ' on' : ''}" data-act="flyRec" data-id="${r.id}">${cv ? `<img class="fth" src="${esc(cv.thumb || imgSrc(cv))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="fth"></span>`}<span class="fl">${r.fav ? '★ ' : ''}${esc(r.name)}</span></button>`; return RO() ? b : `<div class="frow" data-rk="${r.id}">${dgHandle('rec')}${b}</div>`; };
 function dnavHtml() {
   let d = UI.dn, g = d.lvl === 3 ? flyGroups().find(x => x.key === d.key) : null;
   if (d.lvl === 3 && !g) { dnSet({ lvl: 2 }); d = UI.dn; }
@@ -1304,7 +1312,7 @@ function pdfDeliver(blob, name) {
   };
 }
 function pdfOpen(multi) {
-  const r = cur(), list = multi ? S.recipes.filter(x => !x.archived && x.versions.length).sort((a, b) => b.updatedAt - a.updatedAt) : [r];
+  const r = cur(), list = multi ? S.recipes.filter(x => !x.archived && x.versions.length).sort(recCmp) : [r];
   if (!list.length || (!multi && !r?.versions.length)) return toast('Chưa có công thức để xuất');
   const vs = multi ? '' : [...vOf(r)].filter(v => !v.archived).sort((a, b) => b.no - a.no), cv = multi ? null : viewedV(r);
   /* Món nhiều công thức (tab): mặc định xuất hết, bỏ tick công thức nào thì không xuất công thức đó */
@@ -1481,6 +1489,15 @@ function matRowsHtml() {
 }
 /* ============ Nhóm món ============ */
 const catByName = n => (S.cats || []).find(c => norm(c.name) === norm(n));
+const recCmp = (a, b) => { const ha = a.ord != null, hb = b.ord != null; if (ha && hb) return a.ord - b.ord || b.updatedAt - a.updatedAt; if (ha) return 1; if (hb) return -1; return b.updatedAt - a.updatedAt; };
+function recOrder(keys) {
+  const all = [...S.recipes].sort(recCmp), set = new Set(keys), by = new Map(S.recipes.map(r => [r.id, r])); let q = 0;
+  all.map(r => set.has(r.id) ? by.get(keys[q++]) : r).forEach((r, i) => { if (r && r.ord !== i + 1) { r.ord = i + 1; r.updatedAt = Date.now(); } });
+}
+function applyFormOrder(r, fs) {
+  fs = fs.map(f => ({ id: f.id, name: f.name })); const mm = {}; fs.forEach(f => { const m = mainOf(r, f.id); if (m) mm[f.id] = m.id; });
+  r.forms = fs; r.mains = mm; const nm = mainOf(r, fs[0].id); if (nm) r.mainId = nm.id; r.updatedAt = Date.now(); save(); renderMain(); renderSide();
+}
 const catList = () => [...(S.cats || [])].sort((a, b) => (a.ord || 0) - (b.ord || 0));
 const catCount = c => S.recipes.filter(r => norm(r.category) === norm(c.name)).length;
 function catEnsure(name) {
@@ -1861,10 +1878,7 @@ const ACT = {
       <div class="row" style="margin-top:12px"><button class="btn" data-act="formMove" data-id="-1"${i === 0 ? ' disabled' : ''}>← Đưa lên trước</button><button class="btn" data-act="formMove" data-id="1"${i === fs.length - 1 ? ' disabled' : ''}>Đưa ra sau →</button></div>
       <div class="row" style="justify-content:space-between;margin-top:16px"><button class="btn" style="color:var(--bad)" data-act="formDel">Xoá công thức này</button><span class="row"><button class="btn" data-act="mmClose">Đóng</button><button class="btn pri" data-act="formRename">Lưu tên</button></span></div>`); },
   formRename: () => { const r = cur(), cf = fid(r), name = $('#fNm').value.trim(); if (!name) return toast('Hãy nhập tên'); r.forms = formsOf(r).map(f => ({ id: f.id, name: f.id === cf ? name : f.name })); r.updatedAt = Date.now(); closeModal(); save(); renderMain(); },
-  formMove: d => { const r = cur(), cf = fid(r), fs = formsOf(r).map(f => ({ id: f.id, name: f.name })), i = fs.findIndex(f => f.id === cf), j = i + (+d.id); if (j < 0 || j >= fs.length) return;
-    const firstBefore = fs[0].id, mb = mainOf(r, firstBefore); [fs[i], fs[j]] = [fs[j], fs[i]]; r.forms = fs; r.mains = r.mains || {};
-    fs.forEach(f => { const m = mainOf(r, f.id); if (m && f.id !== fs[0].id) r.mains[f.id] = m.id; }); const nm = mainOf(r, fs[0].id); if (nm) r.mainId = nm.id;
-    r.updatedAt = Date.now(); closeModal(); save(); renderMain(); renderSide(); },
+  formMove: d => { const r = cur(), cf = fid(r), fs = formsOf(r).slice(), i = fs.findIndex(f => f.id === cf), j = i + (+d.id); if (j < 0 || j >= fs.length) return; [fs[i], fs[j]] = [fs[j], fs[i]]; closeModal(); applyFormOrder(r, fs); },
   formDel: async () => { const r = cur(), cf = fid(r), fs = formsOf(r); if (fs.length < 2) return; const n = vOf(r, cf).length;
     if (!(await confirmBox('Xoá công thức này?', `Xoá <b>${esc(formName(r, cf))}</b> cùng ${n} phiên bản của nó. Các công thức khác của món giữ nguyên. <b>Không thể hoàn tác.</b>`, 'Xoá', true))) return;
     const rest = fs.filter(f => f.id !== cf).map(f => ({ id: f.id, name: f.name })), mm = {}; rest.forEach(f => { const m = mainOf(r, f.id); if (m) mm[f.id] = m.id; });
@@ -1910,7 +1924,7 @@ const ACT = {
       ings: o.ingredients.map(i => { const old = v?.ings.find(x => norm(x.name) === norm(i.name)); return { id: old?.id || uid(), name: String(i.name || ''), qty: fmtQty(parseQty(i.qty)), unit: String(i.unit || old?.unit || ''), price: fmtQty(old ? parseQty(old.price) : S.prices[norm(i.name)]), note: String(i.note || old?.note || '') }; }).concat([blankIng()]) };
     UI.editing = true; UI.tab = 'view'; save(); renderMain(); toast('Đã tạo bản nháp'); },
 };
-document.addEventListener('click', e => { if (e.target.closest('a[href]')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f && RO() && RO_BLOCK.has(b.dataset.act)) return toast(RO_MSG); if (f) f(b.dataset, b, e); });
+document.addEventListener('click', e => { if (e.target.closest('a[href]') || e.target.closest('.dgh')) return; const b = e.target.closest('[data-act]'); if (!b) return; const f = ACT[b.dataset.act]; if (f && RO() && RO_BLOCK.has(b.dataset.act)) return toast(RO_MSG); if (f) f(b.dataset, b, e); });
 document.addEventListener('input', e => {
   const t = e.target, r = cur(); if (t.classList && t.classList.contains('ai-in')) growTa(t);
   if (t.id === 'catEditIn') { UI.catDraft = t.value; return; }
@@ -2515,6 +2529,9 @@ const DGH = {
   ing: keys => { const r = cur(), v = r && viewedV(r); if (!v || RO()) return; const ix = k => keys.indexOf(String(k)); v.ings.sort((a, b) => ix(a.id) - ix(b.id)); r.updatedAt = Date.now(); save(); renderMain(); },
   eding: keys => { const d = cur()?.draft; if (!d) return; d.ings = keys.map(k => d.ings[+k]).filter(Boolean); save(); renderMain(); },
   mat: keys => { if (RO()) return; const L = [...S.materials].sort(matSort), by = new Map(S.materials.map(m => [m.id, m])), rest = L.filter(m => !keys.includes(m.id)); [...keys.map(k => by.get(k)).filter(Boolean), ...rest].forEach((m, i) => { if (m.ord !== i + 1) { m.ord = i + 1; m.updatedAt = Date.now(); } }); save(); renderMain(); },
+  rec: keys => { if (RO()) return; recOrder(keys); save(); renderMain(); renderSide(); },
+  flycat: keys => { if (RO()) return; const by = new Map((S.cats || []).map(c => [c.name, c])); let i = 0; keys.forEach(k => { const c = by.get(k); if (c) { i++; if (c.ord !== i) { c.ord = i; c.updatedAt = Date.now(); } } }); catChanged(); },
+  form: keys => { const r = cur(); if (!r || RO()) return; const by = new Map(formsOf(r).map(f => [f.id, f])); applyFormOrder(r, keys.map(k => by.get(k)).filter(Boolean)); },
   cat: keys => { if (RO()) return; if (UI.catEdit) UI.catDraft = $('#catEditIn')?.value ?? UI.catDraft; const by = new Map((S.cats || []).map(c => [c.id, c])); keys.forEach((k, i) => { const c = by.get(k); if (c && c.ord !== i + 1) { c.ord = i + 1; c.updatedAt = Date.now(); } }); catChanged(); },
 };
 const dgKeys = box => [...box.children].filter(c => c.dataset.rk != null).map(c => c.dataset.rk);
@@ -2526,8 +2543,9 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('pointermove', e => {
   if (!DG) return; if (e.pointerType === 'mouse' && e.buttons === 0) return dgEnd({ type: 'pointerup' }); const { row, box } = DG, y = e.clientY;
-  const sibs = [...box.children].filter(c => c.dataset.rk != null && c !== row);
-  const t = sibs.find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
+  const sibs = [...box.children].filter(c => c.dataset.rk != null && c !== row); if (!sibs.length) return;
+  const ax = box.classList.contains('ftabs') ? 'x' : box.classList.contains('rgrid') ? 'g' : 'y', x = e.clientX;
+  const t = sibs.find(c => { const r = c.getBoundingClientRect(); return ax === 'x' ? x < r.left + r.width / 2 : ax === 'g' ? (y < r.top || (y < r.bottom && x < r.left + r.width / 2)) : y < r.top + r.height / 2; }) || null;
   if (t ? row.nextElementSibling !== t : row.nextElementSibling && row.nextElementSibling.dataset.rk != null) box.insertBefore(row, t || sibs[sibs.length - 1].nextSibling);
   const m = $('#main'); if (m) { if (y < 90) m.scrollTop -= 14; else if (y > innerHeight - 90) m.scrollTop += 14; }
 });
